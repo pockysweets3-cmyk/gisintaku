@@ -1482,7 +1482,9 @@ let last = performance.now(), fps = 60;
 // hit-stop pauses the steps in real time, rendering keeps going.
 let acc = 0, dbgFreeze = false, netAcc = 0;
 const gov = createGovernor(world);
-const fpsTag = new URLSearchParams(location.search).has('fps') ? Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fpstag' }) : null;
+const fpsTag = Object.assign(document.body.appendChild(document.createElement('div')), { id: 'fpstag' });
+fpsTag.hidden = !new URLSearchParams(location.search).has('fps');
+addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !(e.target && e.target.tagName === 'INPUT')) fpsTag.hidden = !fpsTag.hidden; });   // F: show the frame rate
 // smooth motion on fast screens: the match steps 60 times a second, frames in between draw positions part-way between two steps
 const prevPos = new Map(); let prevBall = null, prevCam = null;
 function keepPrev() {
@@ -1511,7 +1513,7 @@ function frame(now) {
   const step = 1 / config.simHz, real = Math.min(0.25, raw);
   feel.update(real);
   gov.tick(raw, document.hidden);
-  if (fpsTag) fpsTag.textContent = `${Math.round(fps)} fps  q${gov.step}`;
+  if (!fpsTag.hidden) fpsTag.textContent = `${Math.round(fps)} fps  q${gov.step}`;
   updatePill();
   if (netGuest()) {   // online guest: send controls at the sim rate, draw what the host sends
     acc += real; let n = 0;
