@@ -58,6 +58,8 @@ const DIFF = [
 ];
 const TEAM_COLORS = [0xff6a4a, 0x8f72ff]; // design MASTER: --me / --cpu
 
+// Blender character models: nothing is drawn until they are in (set at the end of this file)
+var modelsDone = false, modelsWait = Promise.resolve();
 // ---------------- renderer / scene ----------------
 const app = $('app');
 // no canvas MSAA / kept buffer: the composer already renders into its own 4x MSAA target, so those only cost a resolve and a copy per frame
@@ -811,7 +813,7 @@ function doHit(p, dh, dive) {
   if (special) {
     b.special = special; G.stats.specials++;
     const fast = G.autoplay && G.simSpeed > 1;
-    const mv = fireMove(p.ch.sp.id, p, b, { quiet: fast });
+    const mv = fireMove(p.ch.sp.id, p, b, { quiet: true }); // full-charge balls: aura and ball effects, no cut-in (the cut-in is for the ぶっとび必殺技)
     trailMat.color.setHex(mv ? mv.color : 0xffffff);
     burst(b.p.x, b.p.y, b.p.z, 0xffffff, 22, 6, 0.6, 1, 1.2);
     if (!fast) { G.slowT = Math.max(G.slowT, 0.55); snd.special(special.id); }
@@ -1709,6 +1711,7 @@ function menuKey(e) {
 function clearPlayers() { for (const p of G.players) scene.remove(p.root); G.players = []; wildClear(); }
 function setupPreview() {
   clearPlayers();
+  if (!modelsDone) return; // no stand-in animal on screen while the Blender models are still loading
   const p = makePlayer(0, G.opts.p0, G.opts.o0);
   p.x = 0; p.z = 3.2; p.root.rotation.y = 0; G.players = [p];
 }
@@ -1720,6 +1723,7 @@ function pickCpu() {
   for (const k of [1, 2, 3]) G.opts['o' + k] = Math.floor(R() * Math.max(1, outfitCount(G.opts['p' + k])));
 }
 function startMatch(opts = {}) {
+  if (!modelsDone) { modelsWait.then(() => startMatch(opts)); return; } // pressed during loading: start as soon as the models are in
   // touch screens: about 18% slower ball than with keyboard/mouse (0.8 -> 0.66 of the listed shot speeds)
   snd.init();
   closePop(false);
@@ -1916,7 +1920,7 @@ function applyEvent(e) {
   else if (k === 'c') { if (a[4] === undefined || mi(a[4]) === 0) calloutRaw(a[0], a[1], a[2], a[3]); }
   else if (k === 'l') calloutRaw(scoreLabel(G.score), '', 900);
   else if (k === 'n' && snd[a[0]]) snd[a[0]](...a.slice(1));
-  else if (k === 'mv') { const p = G.players[mi(a[1])]; if (p) fireMoveRaw(a[0], p, G.ball, {}); }
+  else if (k === 'mv') { const p = G.players[mi(a[1])]; if (p) fireMoveRaw(a[0], p, G.ball, { quiet: true }); }
   else if (k === 'hr') { const p = G.players[mi(a[0])]; if (p) heavyReturnFxRaw(p); }
   else if (k === 'hx') clearHissatsuRaw();
   else if (k === 'wd') { const p = G.players[mi(a[0])]; if (p) { const v = new THREE.Vector3(p.x, 1.2, p.z).project(camera); wildCut(WILD[p.charId], p, (v.x + 1) / 2, (1 - v.y) / 2, false); } }
@@ -2099,6 +2103,7 @@ function pickCpuFor(slots) {
   return out;
 }
 function startNetMatch(st, slots) {
+  if (!modelsDone) { modelsWait.then(() => startNetMatch(st, slots)); return; }
   const NET = N.NET, n = st.mode === 'doubles' ? 4 : 2;
   const k = NET.role === 'host' ? 0 : slots.findIndex((s) => s && s.id === NET.myId); if (k < 0) return;
   const chars = slots.map((s, i) => (s ? [s.c, s.o | 0] : [st.cpu[i], 0])).slice(0, n);
@@ -2213,10 +2218,12 @@ window.__omGame = {
 };
 
 // ---------------- boot ----------------
+// (modelsDone / modelsWait are declared with var so code above can read them before this line runs)
 loadMenu();
 buildCourt(CFG.surface);
 buildMenu();
 setupPreview();
+$('go').classList.add('wait');
 // Blender models: swap in when loaded (procedural animals until then / if loading fails)
 // ---------------- Poly Haven (CC0): sky HDRI + ground scans, embedded in assets/polyhaven-data.js ----------------
 async function loadPolyHaven() {
@@ -2254,7 +2261,8 @@ async function loadPolyHaven() {
   return true;
 }
 loadPolyHaven().then((ok) => { G.polyHaven = ok; }).catch((e) => { G.polyHaven = false; console.warn('Poly Haven assets not loaded', e); });
-loadAnimalModels()
-  .then((ok) => { G.modelSource = ok ? charModelSource : 'procedural'; if (ok && G.mode === 'menu') { buildMenu(); setupPreview(); } })
-  .catch((e) => { G.modelSource = 'procedural'; console.warn('model load failed, using procedural animals', e); });
+modelsWait = loadAnimalModels()
+  .then((ok) => { G.modelSource = ok ? charModelSource : 'procedural'; })
+  .catch((e) => { G.modelSource = 'procedural'; console.warn('model load failed, using procedural animals', e); })
+  .then(() => { modelsDone = true; $('go').classList.remove('wait'); if (G.mode === 'menu') { buildMenu(); setupPreview(); } });
 requestAnimationFrame(frame);

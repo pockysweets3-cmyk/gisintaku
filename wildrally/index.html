@@ -147,6 +147,7 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
 #go{border:0;height:64px;border-radius:14px;background:var(--ball);color:var(--ink);font:400 28px/1 var(--head);box-shadow:0 6px 0 #8fa31c;transition:transform .1s}
 #go:active{transform:translateY(3px);box-shadow:0 3px 0 #8fa31c}
 .gorow{display:flex;gap:10px}.gorow #go{flex:1}
+#go.wait{opacity:.55;animation:goWait 1.1s ease-in-out infinite alternate}@keyframes goWait{to{opacity:.85}}@media (prefers-reduced-motion:reduce){#go.wait{animation:none}}
 #online{border:0;width:64px;height:64px;border-radius:14px;background:var(--panel2);color:var(--chalk);display:grid;place-items:center;box-shadow:0 6px 0 #0a1424;transition:transform .1s}
 #online:active{transform:translateY(3px);box-shadow:0 3px 0 #0a1424}
 #guideBtn{border:0;width:64px;height:64px;border-radius:14px;background:var(--panel2);color:var(--chalk);display:grid;place-items:center;box-shadow:0 6px 0 #0a1424;transition:transform .1s}
@@ -390,6 +391,6 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   </div>
 </div>
 
-<script type="module" src="./src/main.js?v=20261205a"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
+<script type="module" src="./src/main.js?v=20261205c"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
 </body>
 </html>
