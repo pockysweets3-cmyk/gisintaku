@@ -60,7 +60,8 @@ const TEAM_COLORS = [0xff6a4a, 0x8f72ff]; // design MASTER: --me / --cpu
 
 // ---------------- renderer / scene ----------------
 const app = $('app');
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: true });
+// no canvas MSAA / kept buffer: the composer already renders into its own 4x MSAA target, so those only cost a resolve and a copy per frame
+const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -85,8 +86,9 @@ const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerW
 initHissatsu({ scene, camera, R: () => R() });
 initFx(scene);
 composer.addPass(new RenderPass(scene, camera));
+let aoPass = null;
 if (QUALITY === 'full') {
-  const ao = new GTAOPass(scene, camera, innerWidth, innerHeight);
+  const ao = aoPass = new GTAOPass(scene, camera, innerWidth, innerHeight);
   ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1.0, samples: 12 });
   ao.blendIntensity = 0.75;
   composer.addPass(ao);
@@ -106,6 +108,32 @@ Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 24, bottom: -24, n
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.02; // characters receive shadows too (hat brim on the face, head on the body) without acne
 scene.add(sun);
+// ---- quality levels: lowered automatically while playing when the frame rate stays low (remembered in this browser) ----
+// 0 everything / 1 no ambient occlusion / 2 75% resolution + 2048 shadows / 3 55% resolution, no bloom
+const QPARAM = new URLSearchParams(location.search).get('q');
+const BASE_DPR = Math.min(devicePixelRatio, 2);
+let QLEVEL = QPARAM !== null ? clamp(+QPARAM || 0, 0, 3) : QUALITY === 'lite' ? 1 : clamp(+(localStorage.getItem('wr.q') || 0), 0, 3);
+function applyQuality(l) {
+  QLEVEL = l;
+  if (aoPass) aoPass.enabled = l < 1;
+  const scale = [1, 1, 0.75, 0.55][l];
+  const pr = Math.max(0.5, BASE_DPR * scale);
+  renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight);
+  const ms = l >= 2 || QUALITY === 'lite' ? 2048 : 4096;
+  if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+  if (typeof bloom !== 'undefined') bloom.enabled = l < 3;
+}
+const AUTOQ = { t: 0, n: 0, wait: 3 }; // measure 3 s windows of play, after a short settle
+function autoQuality(dt) {
+  if (QPARAM !== null || QLEVEL >= 3 || G.paused || G.autoplay || !(G.mode === 'serve' || G.mode === 'rally') || document.hidden) return;
+  if (dt > 1.5) return; // a stall (tab switch) is not the steady frame rate
+  if (AUTOQ.wait > 0) { AUTOQ.wait -= dt; return; }
+  AUTOQ.t += dt; AUTOQ.n++;
+  if (AUTOQ.t < 3) return;
+  const f = AUTOQ.n / AUTOQ.t; AUTOQ.t = 0; AUTOQ.n = 0;
+  if (f < 50) { applyQuality(QLEVEL + 1); try { localStorage.setItem('wr.q', QLEVEL); } catch (e) {} AUTOQ.wait = 2; }
+}
+applyQuality(QLEVEL);
 // rim light from the far end: a bright edge on the players' heads and shoulders as the camera sees them
 const rimLight = new THREE.DirectionalLight(0xcfe6ff, 1.7);
 rimLight.position.set(5, 9, -22);
@@ -1752,9 +1780,16 @@ $('pauseBtn').onclick = togglePause;
 
 // ---------------- loop ----------------
 let last = performance.now(), acc = 0, fpsAcc = 0, fpsN = 0, fps = 60;
+// cheap per-section timing (ms, smoothed) for the perf readout and tests
+const PERF = { sim: 0, anim: 0, fx: 0, hud: 0, render: 0, calls: 0, tris: 0 };
+const pm = (k, t0) => { PERF[k] += (performance.now() - t0 - PERF[k]) * 0.05; };
 function frame(now) {
-  const rdt = Math.min(0.05, (now - last) / 1000); last = now;
-  fpsAcc += rdt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+  const realDt = (now - last) / 1000;
+  const rdt = Math.min(0.05, realDt); last = now;
+  autoQuality(realDt);
+  if (fpsEl) fpsEl.textContent = `${Math.round(fps)} fps · ${QLEVEL}`;
+  let t0 = performance.now();
+  fpsAcc += realDt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
   padAxis = pollPad() || { x: 0, y: 0 };
   if (G.slowT > 0) { G.slowT -= rdt; G.timeScale = CFG.slowMo; } else G.timeScale = 1;
   if (G.hitstop > 0) { G.hitstop -= rdt; G.timeScale = 0; }
@@ -1770,22 +1805,36 @@ function frame(now) {
     }
   }
   if (G.net) netTick(rdt);
+  pm('sim', t0); t0 = performance.now();
   const t = now / 1000;
   for (const p of G.players) animatePlayer(p, rdt, t);
   wildVisual(G.paused ? 0 : rdt, t);
   updateHissatsu(G.paused ? 0 : rdt * (G.timeScale || 0.05), G.ball, t);
   updateFx(G.paused ? 0 : rdt * (G.timeScale || 0.05));
+  pm('anim', t0); t0 = performance.now();
   if (now - lastRestyle > 300) { lastRestyle = now; restyle(scene); }
   renderBall(t);
   updateParticles(rdt);
   updateFlashes(rdt);
   updateCrowd(rdt, t);
   updateCamera(rdt, t);
+  pm('fx', t0); t0 = performance.now();
   updateHud();
+  pm('hud', t0); t0 = performance.now();
+  renderer.info.autoReset = false; renderer.info.reset();
   composer.render();
+  PERF.calls = renderer.info.render.calls; PERF.tris = renderer.info.render.triangles;
+  pm('render', t0);
   requestAnimationFrame(frame);
 }
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
+// F: frame-rate readout (and the quality level in use)
+let fpsEl = null;
+addEventListener('keydown', (e) => {
+  if (e.code !== 'KeyF' || e.repeat || (e.target && e.target.tagName === 'INPUT')) return;
+  if (fpsEl) { fpsEl.remove(); fpsEl = null; return; }
+  fpsEl = document.createElement('div'); fpsEl.id = 'fpsm'; document.body.appendChild(fpsEl);
+});
 
 
 // ---------------- online play: host snapshot / guest replay ----------------
@@ -2117,6 +2166,21 @@ window.__omGame = {
   debugPose: (rotY) => { const p = G.players[0]; if (p) p.root.rotation.y = rotY; },
   debugFreeze: (rots) => { G.freezePose = rots || null; }, // hold player 0's limbs in a pose: {armR:[x,y,z], ...}
   debugLook: () => { const r = { chars: 0, meshes: 0, styled: 0, outlines: 0, types: {}, transparent: 0, names: [] }; scene.traverse((o) => { if (o.name && o.name.startsWith('char_')) { r.chars++; r.names.push(o.name); } if (!o.isMesh) return; let ch = false; for (let q = o; q; q = q.parent) if (q.name && q.name.startsWith('char_')) ch = true; if (!ch) return; if (o.userData.isOutline) { r.outlines++; return; } r.meshes++; if (o.userData.styled) r.styled++; if (o.material.transparent) r.transparent++; r.types[o.material.type] = (r.types[o.material.type] || 0) + 1; }); return r; },
+  meshStats: () => { // where the triangles and draw calls go: grouped by the top-level object under the scene
+    const g = {};
+    for (const top of scene.children) {
+      let calls = 0, tris = 0, shadow = 0, outl = 0;
+      top.traverse((o) => { if (!o.isMesh || !o.visible) return; const n = o.geometry.index ? o.geometry.index.count / 3 : (o.geometry.attributes.position ? o.geometry.attributes.position.count / 3 : 0); const k = o.isInstancedMesh ? o.count : 1; calls++; tris += n * k; if (o.castShadow) shadow++; if (o.userData.isOutline) outl++; });
+      if (!calls) continue;
+      const key = top.name || (top.userData && top.userData.charId) || top.type + ':' + top.children.length;
+      const e = g[key] || (g[key] = { n: 0, calls: 0, tris: 0, shadow: 0, outline: 0 }); e.n++; e.calls += calls; e.tris += Math.round(tris); e.shadow += shadow; e.outline += outl;
+    }
+    const big = scene.children.filter((c) => c.isGroup && c.children.length > 50)[0];
+    const sub = {};
+    if (big) for (const c of big.children) { let calls = 0, tris = 0, sh = 0; c.traverse((o) => { if (!o.isMesh || !o.visible) return; calls++; if (o.castShadow) sh++; tris += (o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3) * (o.isInstancedMesh ? o.count : 1); }); const k = (c.name || c.type) + '/' + (c.geometry ? c.geometry.type : '') + (c.isInstancedMesh ? '*' + c.count : '') + (c.material && c.material.name ? '/' + c.material.name : ''); const e = sub[k] || (sub[k] = [0, 0, 0, 0]); e[0]++; e[1] += calls; e[2] += Math.round(tris); e[3] += sh; }
+    return { top: Object.entries(g).sort((a, b) => b[1].tris - a[1].tris).slice(0, 8), stage: Object.entries(sub).sort((a, b) => b[1][2] - a[1][2]).slice(0, 25) };
+  },
+  perf: () => ({ fps: Math.round(fps), ...Object.fromEntries(Object.entries(PERF).map(([k, v]) => [k, Math.round(v * 100) / 100])), programs: renderer.info.programs.length, geos: renderer.info.memory.geometries, objects: (() => { let n = 0, m = 0; scene.traverse((o) => { n++; if (o.isMesh && o.visible) m++; }); return [n, m]; })(), dpr: renderer.getPixelRatio(), quality: QUALITY }),
   getState: () => ({ polyHaven: !!G.polyHaven,
     mode: G.mode, time: G.time, score: G.score && { ...G.score },
     ball: { ...G.ball.p, hitter: G.ball.hitter, bounces: G.ball.bounces, fever: G.ball.fever && G.ball.fever.kind },

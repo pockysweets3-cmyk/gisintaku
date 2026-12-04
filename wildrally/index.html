@@ -71,6 +71,7 @@ kbd{font:400 12px/1 var(--head);background:var(--chalk);color:var(--ink);border-
 #tops{position:absolute;right:14px;top:12px;display:flex;gap:8px}
 body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px) + 10px)}
 .ib{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:grid;place-items:center}
+#fpsm{position:fixed;left:10px;bottom:8px;z-index:50;font:400 13px/1 var(--head);color:var(--chalk);background:rgba(10,20,36,.7);padding:5px 8px;border-radius:6px;pointer-events:none;font-variant-numeric:tabular-nums}
 .ib svg{width:20px;height:20px;fill:var(--chalk)}
 .ib.off svg{opacity:.35}
 @media (hover:hover) and (pointer:fine){.ib:hover{background:var(--panel2)}}
