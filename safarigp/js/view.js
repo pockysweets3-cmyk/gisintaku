@@ -4,7 +4,10 @@
 const ENV = { light: V3.norm([0.52, 0.6, 0.36]), fogD: 1 / 1700, exp: 0.4 };
 const FXT = {}, ICON = {}, $ = (id) => document.getElementById(id);
 const TOUCH = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
-const Q = { scale: 1, shadow: true, lock: false, t: 0, low: 0 }; // 重いときに自動で軽くする
+/* 画質の段階。重いときは1段ずつ下げ、余裕が続けば1段戻す */
+const QL = [[1, 1, 1], [0.85, 1, 1], [0.85, 0, 1], [0.7, 0, 1], [0.7, 0, 0], [0.55, 0, 0], [0.42, 0, 0]];
+const Q = { lv: 0, scale: 1, shadow: true, lock: false, t: 0, low: 0, hi: 0, floor: 0 };
+function setQ(lv) { Q.lv = clamp(lv, 0, QL.length - 1); const q = QL[Q.lv]; Q.scale = q[0]; Q.shadow = !!q[1]; GFX.detail = q[2]; }
 const REDUCE = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = { giraffe: 3, elephant: 5, cheetah: 1, kangaroo: 3, penguin: 2, gorilla: 4 };
 const ITEM_SVG = {
@@ -97,7 +100,7 @@ function drawMeshes(eye, center) {
   for (const ic of G.ices) GFX.draw(ic.mesh, IDENT, { alpha: 0.55 * clamp((ic.life - ic.t) * 2, 0, 1) });
 }
 function render(dt) {
-  const cv = GFX.canvas, dpr = Math.min(window.devicePixelRatio || 1, 1.5) * Q.scale, w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr));
+  const cv = GFX.canvas, px0 = Math.max(1, cv.clientWidth * cv.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2.2e6 / px0)) * Q.scale, w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr)); // 大きい画面でも描く点の数を約220万までにする
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const cam = camCompute(dt), eye = cam.eye, close = G.mode === 'title' || (G.mode === 'result' && G.resultT > 0.9);
   // 1回目: 太陽から見た深さを描いて影の地図をつくる
@@ -228,6 +231,7 @@ function bindInput() {
     if (!$('mpp').hidden) { if (c === 'Escape') UI.panel(false); return; }
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(c)) e.preventDefault();
     if (c === 'KeyM' && !e.repeat) { toggleMute(); return; }
+    if (c === 'KeyF' && !e.repeat) { perfOn = !perfOn; $('perf').hidden = !perfOn; return; }
     if (m === 'title') { if (e.repeat) return; if (c === 'ArrowLeft' || c === 'KeyA') pickAnimal(-1); else if (c === 'ArrowRight' || c === 'KeyD') pickAnimal(1); else if (c === 'Enter' || c === 'Space') { e.preventDefault(); startGame(); } return; }
     if (m === 'result') { if (e.repeat) return; if (c === 'KeyR' || c === 'Enter') { e.preventDefault(); startGame(); } else if (c === 'KeyN') startGame(true); else if (c === 'Escape') backToPick(); return; }
     if (m === 'pause') { if (e.repeat) return; if (c === 'Escape' || c === 'KeyP') G.mode = G.prevMode; else if (c === 'KeyR') startGame(); else if (c === 'KeyT') toTitle(); return; }
@@ -301,9 +305,16 @@ function heartbeat(on) {
   if (on && !hb) { try { hb = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'], { type: 'text/javascript' }))); hb.onmessage = () => { const now = performance.now(); if (NET.on && now - lastT > 120) advance(now); }; } catch (e) { hb = null; } }
   else if (!on && hb) { hb.terminate(); hb = null; }
 }
+let perfOn = false, perfT = 0;
+function perfShow(real) { perfT += real; if (perfT < 0.5) return; perfT = 0; const g = (GFX.gpu.match(/(GeForce|Radeon|Intel|Arc|Apple|Mali|Adreno|SwiftShader|Basic Render)[^,(]*/i) || [GFX.gpu || '?'])[0]; $('perf').textContent = Math.round(fpsA) + ' fps  ' + GFX.canvas.width + '×' + GFX.canvas.height + '  ' + Q.lv + '  ' + g.trim(); }
 function loop() {
   const now = performance.now(), real = Math.min(0.25, (now - lastF) / 1000 || 0.016); lastF = now; fpsA += (1 / Math.max(real, 0.001) - fpsA) * 0.05;
-  if (!Q.lock && G.mode === 'race' && G.raceT > 1.5) { Q.t += real; if (real > 1 / 36) Q.low += real; if (Q.t > 2.5) { if (Q.low / Q.t > 0.6) { if (Q.scale > 0.6) Q.scale = Math.max(0.55, Q.scale - 0.15); else Q.shadow = false; } Q.t = 0; Q.low = 0; } }
+  if (!Q.lock && G.mode === 'race' && G.raceT > 1.5 && !document.hidden && real < 0.2) {
+    Q.t += real; if (real > 1 / 48) Q.low += real; if (real < 1 / 75) Q.hi += real;
+    if (Q.t > 2) { if (Q.low / Q.t > 0.35) { setQ(Q.lv + 1); Q.floor = Q.lv; } else if (Q.hi / Q.t > 0.9 && Q.lv > Q.floor) setQ(Q.lv - 1); Q.t = Q.low = Q.hi = 0; }
+  }
+  if (perfOn) perfShow(real);
+  const gw = !(GFX.soft && G.mode === 'title'); if ($('gpuw').hidden !== gw) $('gpuw').hidden = gw;
   advance(now);
   const p = G.player; if (G.mode === 'race' || G.mode === 'result') { SND.drive(p.state === 'ride' ? clamp(p.v / 50, 0, 1) : 0.1, p.drift.on && !p.air ? 1 + p.drift.lvl * 0.3 : 0); SND.level = (ridS(p) - TRK.startS) / (TRK.goalS - TRK.startS) > 0.75 ? 2 : 1; } else SND.drive(0, 0);
   const rd = Math.min(real, 0.05); render(rd); hudUpdate(rd);
@@ -312,6 +323,7 @@ function loop() {
 window.addEventListener('load', () => {
   GFX.SH = TOUCH ? 1024 : 2048;
   if (!GFX.init($('c'))) { $('err').hidden = false; return; }
+  setQ(GFX.soft ? 4 : 0); Q.floor = 0; // ブラウザがGPUを使っていないときは最初から軽くする
   buildModels(); buildWorldModels(); loadFx(); makeIcons(); hudInit();
   G.seed = (Math.random() * 1e6) | 0; newRace(0, G.seed); G.mode = 'title'; showCard(); bindInput(); UI.room();
   const rm = /[?&]room=([A-Za-z0-9]{5})/.exec(location.search); if (rm && NET.supported()) { $('code').value = rm[1].toUpperCase(); UI.panel(true); UI.join(rm[1]); } // 招待リンクから来たら、そのまま部屋に入る
@@ -321,7 +333,7 @@ window.addEventListener('load', () => {
 /* 確認用の入口(状態を読む・操作を送る・自己点検) */
 window.__omGame = {
   getState() { const p = G.player; return { mode: G.mode, t: +G.raceT.toFixed(2), seed: G.seed, order: TRK.order, len: TRK.len, goal: TRK.goalS, player: { animal: p.def.id, state: p.state, s: +p.s.toFixed(1), rs: +p.rs.toFixed(1), x: +p.x.toFixed(2), y: +p.y.toFixed(2), v: +p.v.toFixed(1), rank: p.rank, gauge: +p.gauge.toFixed(2), item: p.item, fin: p.fin, finT: p.finT, ab: p.ab && p.ab.k }, racers: G.racers.map((r) => ({ a: r.def.id, st: r.state, s: Math.round(ridS(r)), rank: r.rank, fin: r.fin, finT: +r.finT.toFixed(2) })), ev: G.ev.reduce((m, e) => { m[e.type] = (m[e.type] || 0) + 1; return m; }, {}) }; },
-  getStats() { return { fps: Math.round(fpsA), drawCalls: GFX.stats.draws, triangles: Math.round(GFX.stats.tris), entities: G.racers.length + G.fx.length + G.parts.length, fxLoaded: Object.keys(FXT).length, q: { scale: Q.scale, shadow: Q.shadow }, touch: G.touch }; },
+  getStats() { return { fps: Math.round(fpsA), drawCalls: GFX.stats.draws, triangles: Math.round(GFX.stats.tris), entities: G.racers.length + G.fx.length + G.parts.length, fxLoaded: Object.keys(FXT).length, q: { lv: Q.lv, scale: Q.scale, shadow: Q.shadow, detail: GFX.detail }, gpu: GFX.gpu, soft: GFX.soft, touch: G.touch }; },
   sendAction(name, a) {
     a = a || {};
     if (name === 'start') { if (a.animal !== undefined) G.sel = a.animal; if (a.seed !== undefined) G.seed = a.seed; newRace(G.sel, G.seed, !!a.auto); }
@@ -332,7 +344,7 @@ window.__omGame = {
     else if (name === 'throw') throwOff(G.racers[a.id === undefined ? G.player.id : a.id] && G.racers.find((r) => r.id === (a.id === undefined ? G.player.id : a.id)), null, 5);
     else if (name === 'warp') { const p = G.player; p.s = a.s; p.x = a.x || 0; p.y = 0; p.air = false; p.vy = 0; p.onRamp = null; p.state = 'ride'; }
     else if (name === 'scale') G.timeScale = a.v;
-    else if (name === 'quality') { Object.assign(Q, a); return Q; }
+    else if (name === 'quality') { if (a.lv !== undefined) setQ(a.lv); Object.assign(Q, a); return Q; }
     else if (name === 'auto') G.auto = !!a.on;
     else if (name === 'aiAbility') { const r = G.racers.find((q) => q.def.id === a.animal); if (r) { r.gauge = 1; r.ai.abT = 0.01; } }
     return this.getState();

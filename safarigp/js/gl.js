@@ -143,9 +143,14 @@ vec3 tone(vec3 c, float e){ c*=e; c=(c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14); re
 const GFX = {
   gl: null, canvas: null, stats: { draws: 0, tris: 0 }, SH: 2048, depthPass: false,
   init(canvas) {
-    const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
+    // 先に小さな試しの画面でGPUの名前を調べる。GPUを使っていない(ソフトウェア描画)ならふちのなめらか処理を切る
+    const nameOf = (g) => { try { const di = g.getExtension('WEBGL_debug_renderer_info'); return di ? String(g.getParameter(di.UNMASKED_RENDERER_WEBGL)) : ''; } catch (e) { return ''; } };
+    let probe = null; try { probe = document.createElement('canvas').getContext('webgl', { powerPreference: 'high-performance' }); } catch (e) {}
+    this.gpu = probe ? nameOf(probe) : ''; this.soft = /swiftshader|llvmpipe|softpipe|basic render|software/i.test(this.gpu); this.detail = 1;
+    if (probe) { const lc = probe.getExtension('WEBGL_lose_context'); if (lc) lc.loseContext(); }
+    const gl = canvas.getContext('webgl', { antialias: !this.soft, alpha: false, powerPreference: 'high-performance' });
     if (!gl) return false;
-    this.gl = gl; this.canvas = canvas;
+    this.gl = gl; this.canvas = canvas; this.gpu = nameOf(gl) || this.gpu;
     const hp = gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER, gl.HIGH_FLOAT); this.highp = hp && hp.precision > 0;
     const PREC = this.highp ? 'precision highp float;' : 'precision mediump float;';
     const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
@@ -181,7 +186,7 @@ const GFX = {
         else if(m<7.5){ alb*=mix(1.0, 0.9+0.14*vnoise(vW*2.5), dt); spec=0.55; gloss=0.92; }
         else if(m<8.5){ float g=fbm(vW*0.7), k=vnoise(vW*0.3+11.0), cr=smoothstep(0.455,0.495,k)*(1.0-smoothstep(0.505,0.545,k)); alb*=mix(1.0, 0.5+0.65*g, dt); emis=vec3(1.0,0.32,0.04)*cr*2.2*dt; spec=0.1; gloss=0.5; }
         else if(m<9.5){ alb*=mix(1.0, 0.84+0.26*vnoise(vW*4.5), dt); spec=0.12; gloss=0.5; }
-        else { float g=fbm(vec3(vW.xz*0.0045, 0.5)), g2=fbm(vec3(vW.xz*0.02, 3.5)); alb=mix(vec3(0.36,0.50,0.74), vec3(0.95), smoothstep(0.34,0.72,g*0.75+g2*0.25)); wrap=1.0; }
+        else { float g=dt>0.5 ? fbm(vec3(vW.xz*0.0045, 0.5))*0.75+fbm(vec3(vW.xz*0.02, 3.5))*0.25 : 0.55; alb=mix(vec3(0.36,0.50,0.74), vec3(0.95), smoothstep(0.34,0.72,g)); wrap=1.0; }
         float ndl=dot(n,uL), shd=shadow();
         float dif=mix(max(ndl,0.0)*shd, (ndl*0.4+0.6)*mix(1.0,shd,0.35), wrap);
         vec3 sun=vec3(1.0,0.92,0.78)*3.1;
@@ -199,19 +204,17 @@ const GFX = {
     this.pd = prog(`attribute vec3 aP; uniform mat4 uSM, uM; void main(){ gl_Position=uSM*(uM*vec4(aP,1.0)); }`, PREC + `
       void main(){ vec4 r=fract(gl_FragCoord.z*vec4(16777216.0,65536.0,256.0,1.0)); r-=r.xxyz*vec4(0.0,1.0/256.0,1.0/256.0,1.0/256.0); gl_FragColor=r; }`, ['aP'], ['uSM', 'uM']);
     this.pk = prog(`attribute vec3 aP; uniform mat4 uVP, uM; varying vec3 vD; void main(){ vD=aP; gl_Position=uVP*(uM*vec4(aP,1.0)); }`, PREC + GLSL_COMMON + `
-      uniform vec3 uL; uniform float uExp; varying vec3 vD;
+      uniform vec3 uL; uniform float uExp, uDetail; varying vec3 vD;
       void main(){ vec3 d=normalize(vD), c=skyCol(d,uL); float s=dot(d,uL);
         c+=vec3(1.0,0.93,0.80)*smoothstep(0.99945,0.99975,s)*30.0;
-        float ci=fbm(vec3(d.xz/(abs(d.y)+0.22)*1.3, 2.0)); c=mix(c, vec3(1.0,0.98,0.95)*1.15, smoothstep(0.56,0.86,ci)*0.26*smoothstep(0.05,0.35,d.y));
-        gl_FragColor=vec4(tone(c,uExp),1.0); }`, ['aP'], ['uVP', 'uM', 'uL', 'uExp']);
+        if(uDetail>0.5){ float ci=fbm(vec3(d.xz/(abs(d.y)+0.22)*1.3, 2.0)); c=mix(c, vec3(1.0,0.98,0.95)*1.15, smoothstep(0.56,0.86,ci)*0.26*smoothstep(0.05,0.35,d.y)); }
+        gl_FragColor=vec4(tone(c,uExp),1.0); }`, ['aP'], ['uVP', 'uM', 'uL', 'uExp', 'uDetail']);
     this.ps = prog(`
-      attribute vec2 aQ; uniform mat4 uVP; uniform vec3 uPos, uRight, uUp; uniform vec2 uSize; uniform vec4 uUV; uniform float uRot;
-      varying vec2 vUV;
-      void main(){ float c=cos(uRot), s=sin(uRot); vec2 q=vec2(aQ.x*c-aQ.y*s, aQ.x*s+aQ.y*c);
-        vec3 w=uPos+uRight*q.x*uSize.x+uUp*q.y*uSize.y;
-        vUV=vec2(uUV.x+(aQ.x+0.5)*uUV.z, uUV.y+(0.5-aQ.y)*uUV.w); gl_Position=uVP*vec4(w,1.0); }`, `
-      precision mediump float; uniform sampler2D uT; uniform vec4 uCol; varying vec2 vUV;
-      void main(){ gl_FragColor=texture2D(uT,vUV)*uCol; }`, ['aQ'], ['uVP', 'uPos', 'uRight', 'uUp', 'uSize', 'uUV', 'uRot', 'uT', 'uCol']);
+      attribute vec3 aP; attribute vec2 aU; attribute vec4 aK; uniform mat4 uVP; varying vec2 vUV; varying vec4 vK;
+      void main(){ vUV=aU; vK=aK; gl_Position=uVP*vec4(aP,1.0); }`, `
+      precision mediump float; uniform sampler2D uT; varying vec2 vUV; varying vec4 vK;
+      void main(){ gl_FragColor=texture2D(uT,vUV)*vK; }`, ['aP', 'aU', 'aK'], ['uVP', 'uT']);
+    this.spBuf = gl.createBuffer(); this.spData = new Float32Array(9 * 6 * 1024); this.spList = [];
     this.quadBuf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5]), gl.STATIC_DRAW);
     // 影の地図(太陽から見た深さ)
@@ -270,10 +273,10 @@ const GFX = {
     this.stats.draws = 0; this.stats.tris = 0; this.mode = null; this.depthPass = false;
   },
   useMesh() {
-    if (this.mode === 'm') return; this.mode = 'm';
+    if (this.mode === 'm') return; this.flushSprites(); this.mode = 'm';
     const gl = this.gl, u = this.pm.u, e = this.env; gl.useProgram(this.pm.p);
     gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform3fv(u.uCam, this.cam); gl.uniform3fv(u.uL, e.light);
-    gl.uniformMatrix4fv(u.uSM, false, this.sm); gl.uniform1f(u.uShOn, this.shOn && !e.noShadow ? 1 : 0); gl.uniform1f(u.uExp, e.exp || 0.62); gl.uniform1f(u.uDetail, this.highp ? 1 : 0); gl.uniform1f(u.uShT, 1 / this.SH);
+    gl.uniformMatrix4fv(u.uSM, false, this.sm); gl.uniform1f(u.uShOn, this.shOn && !e.noShadow ? 1 : 0); gl.uniform1f(u.uExp, e.exp || 0.62); gl.uniform1f(u.uDetail, this.highp && this.detail ? 1 : 0); gl.uniform1f(u.uShT, 1 / this.SH);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, this.shTex); gl.uniform1i(u.uSh, 1); gl.activeTexture(gl.TEXTURE0);
     gl.disable(gl.BLEND); gl.depthMask(true);
     gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2); gl.enableVertexAttribArray(3);
@@ -301,32 +304,50 @@ const GFX = {
     this.stats.draws++; this.stats.tris += mesh.n / 3;
   },
   drawSky(mesh, m) {
-    const gl = this.gl, u = this.pk.u; this.mode = 'k'; gl.useProgram(this.pk.p);
-    gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniformMatrix4fv(u.uM, false, m); gl.uniform3fv(u.uL, this.env.light); gl.uniform1f(u.uExp, this.env.exp || 0.62);
+    this.flushSprites(); const gl = this.gl, u = this.pk.u; this.mode = 'k'; gl.useProgram(this.pk.p);
+    gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniformMatrix4fv(u.uM, false, m); gl.uniform3fv(u.uL, this.env.light); gl.uniform1f(u.uExp, this.env.exp || 0.62); gl.uniform1f(u.uDetail, this.detail ? 1 : 0);
     gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.depthMask(false);
     gl.enableVertexAttribArray(0); gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3);
     gl.bindBuffer(gl.ARRAY_BUFFER, mesh.b); gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 40, 0); gl.drawArrays(gl.TRIANGLES, 0, mesh.n);
     gl.enable(gl.DEPTH_TEST); gl.depthMask(true); this.stats.draws++;
   },
-  useSprite() {
-    if (this.mode === 's') return; this.mode = 's';
-    const gl = this.gl, u = this.ps.u; gl.useProgram(this.ps.p);
-    gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform1i(u.uT, 0);
-    gl.disableVertexAttribArray(1); gl.disableVertexAttribArray(2); gl.disableVertexAttribArray(3);
-    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
-    gl.enable(gl.BLEND); gl.depthMask(false); gl.activeTexture(gl.TEXTURE0);
-  },
-  /* add: 0=通常の透過, 1=加算 */
+  /* add: 0=通常の透過, 1=加算。ためておいて、まとめて描く */
   sprite(tex, pos, right, up, w, h, uv, col, add, rot) {
     if (this.depthPass) return;
-    this.useSprite();
-    const gl = this.gl, u = this.ps.u;
-    gl.bindTexture(gl.TEXTURE_2D, tex);
-    gl.blendFunc(gl.SRC_ALPHA, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
-    gl.uniform3fv(u.uPos, pos); gl.uniform3fv(u.uRight, right); gl.uniform3fv(u.uUp, up);
-    gl.uniform2f(u.uSize, w, h); gl.uniform4fv(u.uUV, uv || GFX._uv); gl.uniform4fv(u.uCol, col || GFX._w); gl.uniform1f(u.uRot, rot || 0);
-    gl.drawArrays(gl.TRIANGLES, 0, 6); this.stats.draws++;
+    this.spList.push(tex, pos, right, up, w, h, uv || GFX._uv, col || GFX._w, add ? 1 : 0, rot || 0);
   },
-  end() { const gl = this.gl; gl.depthMask(true); gl.disable(gl.BLEND); },
+  flushSprites() {
+    const L = this.spList; if (!L.length) return;
+    const gl = this.gl, n = L.length / 10; this.spList = [];
+    if (this.spData.length < n * 54) this.spData = new Float32Array(n * 54 * 2);
+    const D = this.spData, Q = [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]];
+    /* 通常の透過は描いた順、加算は後ろにまとめる(加算は順番で見た目が変わらない) */
+    const ord = []; for (let i = 0; i < n; i++) if (!L[i * 10 + 8]) ord.push(i); for (let i = 0; i < n; i++) if (L[i * 10 + 8]) ord.push(i);
+    let k = 0;
+    for (const i of ord) {
+      const o = i * 10, P = L[o + 1], R = L[o + 2], U = L[o + 3], w = L[o + 4], h = L[o + 5], uv = L[o + 6], c = L[o + 7], rot = L[o + 9], cs = Math.cos(rot), sn = Math.sin(rot);
+      for (const q of Q) {
+        const x = (q[0] * cs - q[1] * sn) * w, y = (q[0] * sn + q[1] * cs) * h;
+        D[k++] = P[0] + R[0] * x + U[0] * y; D[k++] = P[1] + R[1] * x + U[1] * y; D[k++] = P[2] + R[2] * x + U[2] * y;
+        D[k++] = uv[0] + (q[0] + 0.5) * uv[2]; D[k++] = uv[1] + (0.5 - q[1]) * uv[3];
+        D[k++] = c[0]; D[k++] = c[1]; D[k++] = c[2]; D[k++] = c[3];
+      }
+    }
+    const u = this.ps.u; gl.useProgram(this.ps.p); this.mode = 's';
+    gl.uniformMatrix4fv(u.uVP, false, this.vp); gl.uniform1i(u.uT, 0); gl.activeTexture(gl.TEXTURE0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.spBuf); gl.bufferData(gl.ARRAY_BUFFER, D.subarray(0, k), gl.STREAM_DRAW);
+    gl.enableVertexAttribArray(0); gl.enableVertexAttribArray(1); gl.enableVertexAttribArray(2); gl.disableVertexAttribArray(3);
+    gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 36, 0); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 36, 12); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 36, 20);
+    gl.enable(gl.BLEND); gl.depthMask(false);
+    let j = 0;
+    while (j < ord.length) {
+      const o = ord[j] * 10, tex = L[o], add = L[o + 8]; let e = j + 1;
+      while (e < ord.length && L[ord[e] * 10] === tex && L[ord[e] * 10 + 8] === add) e++;
+      gl.bindTexture(gl.TEXTURE_2D, tex); gl.blendFunc(gl.SRC_ALPHA, add ? gl.ONE : gl.ONE_MINUS_SRC_ALPHA);
+      gl.drawArrays(gl.TRIANGLES, j * 6, (e - j) * 6); this.stats.draws++; j = e;
+    }
+    gl.disable(gl.BLEND); gl.depthMask(true); this.mode = null;
+  },
+  end() { this.flushSprites(); const gl = this.gl; gl.depthMask(true); gl.disable(gl.BLEND); },
   _one: [1, 1, 1], _zero: [0, 0, 0], _o: {}, _uv: [0, 0, 1, 1], _w: [1, 1, 1, 1],
 };
