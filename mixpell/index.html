@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ミクスペル</title>
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Maru+Gothic:wght@500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#2b2135;--cream:#fff6e4;--fire:#ff7a2f;--ice:#7fdcff;--bolt:#ffd93b;--earth:#c98a4b;--wind:#a6f0c6;--mana:#b9a8ff;--hp:#4fd08a;--p0:#2fbf7a;--p1:#d94f9a;--p2:#2f66d8;--p3:#4a4f5e}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;overflow:hidden;background:#f6cfae;color:var(--ink);font-family:"Zen Maru Gothic","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif;font-weight:700;user-select:none;-webkit-user-select:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+.layer{position:fixed;inset:0;pointer-events:none}
+[hidden]{display:none!important}
+.tab{background:var(--cream);border:3px solid var(--ink);border-radius:16px;box-shadow:0 4px 0 var(--ink)}
+.orb{display:inline-block;width:30px;height:30px;border-radius:50%;border:3px solid var(--ink);background:#ccc;vertical-align:middle}
+.orb.e1{background:radial-gradient(circle at 35% 30%,#fff1c9,var(--fire) 55%,#b8320f)}
+.orb.e2{background:radial-gradient(circle at 35% 30%,#fff,var(--ice) 55%,#2a6fa8)}
+.orb.e3{background:radial-gradient(circle at 35% 30%,#fffbe0,var(--bolt) 55%,#8a63e8)}
+
+.orb.e5{background:radial-gradient(circle at 35% 30%,#fff,var(--wind) 55%,#3f9a78)}
+.orb.e4{background:radial-gradient(circle at 35% 30%,#ffe9c4,var(--earth) 55%,#5e3b1e)}
+kbd{display:inline-grid;place-items:center;min-width:30px;height:30px;padding:0 7px;border:3px solid var(--ink);border-radius:8px;background:#fff;box-shadow:0 3px 0 var(--ink);font:900 14px/1 "Zen Maru Gothic",sans-serif;color:var(--ink)}
+svg.ic{width:1em;height:1em;vertical-align:-0.12em;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+
+/* ---- HUD ---- */
+#top{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:10px}
+.chip{display:flex;align-items:center;gap:7px;padding:6px 10px 6px 7px;border-radius:999px}
+.chip .hat{width:22px;height:22px;border-radius:50% 50% 46% 46%;border:3px solid var(--ink);background:var(--c)}
+.chip .mini{width:54px;height:9px;border:2px solid var(--ink);border-radius:9px;background:#fff;overflow:hidden}
+.chip .mini i{display:block;height:100%;background:var(--c);width:100%}
+.chip .pip{width:10px;height:10px;border-radius:50%;border:2px solid var(--ink);background:#fff}
+.chip .pip.on{background:var(--bolt)}
+.chip.me{outline:3px solid #fff;outline-offset:2px}
+.chip.dead{opacity:.38}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px var(--ink),inset 0 0 0 2px var(--ink);opacity:.9}
+#cross::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--ink)}
+#cross.no{border-color:#ff6b6b}
+#cross::before{content:"";position:absolute;inset:-12px;border-radius:50%;background:conic-gradient(#ffd93b calc(var(--ch,0)*360deg),rgba(255,255,255,.28) 0);-webkit-mask:radial-gradient(circle,transparent 62%,#000 64%);mask:radial-gradient(circle,transparent 62%,#000 64%);opacity:0;transition:opacity .12s}
+#cross.chg::before{opacity:1}
+#cross.full::before{background:#fff;inset:-15px;filter:drop-shadow(0 0 6px #ffd93b);animation:chfull .35s ease-in-out infinite alternate}
+@keyframes chfull{to{transform:scale(1.12)}}
+@media (prefers-reduced-motion:reduce){#cross.full::before{animation:none}}
+.ob{position:absolute;width:64px;height:10px;margin-left:-32px;border:2px solid var(--ink);border-radius:9px;background:#fff;overflow:hidden}
+.ob i{display:block;height:100%;background:var(--c)}
+#bl{position:absolute;left:22px;bottom:22px;display:flex;flex-direction:column;gap:8px;width:min(330px,34vw)}
+.bar{height:22px;border:3px solid var(--ink);border-radius:12px;background:#fff;box-shadow:0 4px 0 var(--ink);overflow:hidden;position:relative}
+.bar i{display:block;height:100%;width:100%;transition:width .08s linear}
+#hp i{background:var(--hp)} #hp.low i{background:#ff6b6b}
+#mp{height:15px} #mp i{background:var(--mana)}
+#mp b{position:absolute;top:0;bottom:0;width:3px;background:var(--ink)}
+#mp.no{animation:shake .25s}
+#spell{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:10px}
+#slots{display:flex;gap:16px;align-items:flex-end}
+.sl{position:relative;width:64px;height:64px;border-radius:15px;border:3px solid var(--ink);background:var(--sc);box-shadow:0 4px 0 var(--ink);display:grid;place-items:center;font-size:38px;color:var(--ink);transition:scale .08s}
+.sl>kbd,.sl>.ms{position:absolute;left:50%;top:-17px;translate:-50% 0}
+.sl>kbd{min-width:24px;height:22px;font-size:11px;padding:0 5px;box-shadow:0 2px 0 var(--ink)}
+.sl .cdv{position:absolute;left:0;right:0;top:0;height:0;background:rgba(43,33,53,.6);border-radius:11px 11px 0 0;pointer-events:none}
+.sl .si{grid-area:1/1}
+.sl.no{filter:grayscale(.95);opacity:.6}
+.sl.act{scale:1.14}
+#sl_u{--sc:#fff;margin-right:8px}
+#sl_u.full{--sc:var(--bolt);animation:ultp .7s ease-in-out infinite alternate}
+@keyframes ultp{to{box-shadow:0 4px 0 var(--ink),0 0 0 5px rgba(255,217,59,.55);scale:1.07}}
+@media (prefers-reduced-motion:reduce){#sl_u.full{animation:none}}
+.ms{display:inline-block;flex:none;width:18px;height:25px;border:3px solid var(--ink);border-radius:9px;background:#fff;box-shadow:0 2px 0 var(--ink)}
+.ms.l{background:linear-gradient(90deg,var(--fire) 50%,#fff 50%) top/100% 45% no-repeat,#fff}
+.ms.r{background:linear-gradient(90deg,#fff 50%,var(--fire) 50%) top/100% 45% no-repeat,#fff}
+@media (max-width:940px){#spell{left:auto;right:22px;transform:none;align-items:flex-end}}
+.chip .col{display:flex;flex-direction:column;gap:3px}
+.chip .lo{display:flex;gap:2px}
+.chip .lo span{width:16px;height:16px;border-radius:4px;border:1.5px solid var(--ink);display:grid;place-items:center;font-size:11px}
+#pick{display:flex;gap:10px}
+#pick2{display:flex;flex-direction:column;gap:12px}
+.pk{display:flex;align-items:center;gap:7px;height:46px;padding:0 16px 0 10px;font:900 16px/1 "Zen Maru Gothic",sans-serif;color:var(--ink);border-radius:12px}
+.pk .si{font-size:21px;display:grid;place-items:center;width:30px;height:30px;border-radius:7px;border:2px solid var(--ink);background:var(--sc)}
+.pk kbd{min-width:24px;height:24px;font-size:11px;box-shadow:0 2px 0 var(--ink)}
+.pk.ult{background:var(--ink);color:#fff;letter-spacing:.06em}
+.pk .ui{display:flex;gap:3px}
+.pk.ult .si{width:26px;height:26px;font-size:18px;color:var(--ink);border-color:#fff}
+#center{position:absolute;left:0;right:0;top:26%;text-align:center;font:400 86px/1 "Dela Gothic One","Zen Maru Gothic",sans-serif;color:#fff;-webkit-text-stroke:7px var(--ink);paint-order:stroke fill;text-shadow:0 7px 0 var(--ink)}
+#center.show{animation:big .9s both}
+#center.hold{animation:bigin .25s both}
+#feed{position:absolute;right:20px;top:16px;display:flex;flex-direction:column;gap:6px;align-items:flex-end}
+.fd{display:flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:18px;animation:feed 3.2s both}
+.fd .d{width:16px;height:16px;border-radius:50%;border:2px solid var(--ink);background:var(--c)}
+#vig{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 52%,rgba(255,60,60,.6));opacity:0}
+.num{position:absolute;font:400 30px/1 "Dela Gothic One",sans-serif;color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;animation:num .7s both;transform:translate(-50%,-50%)}
+.num.big{font-size:46px;color:var(--bolt)}
+#pickup{position:absolute;left:50%;top:58%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px}
+#pickup .si{font-size:21px;display:grid;place-items:center;width:30px;height:30px;border-radius:7px;border:2px solid var(--ink);background:var(--sc)}
+#spec{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px}
+#warn{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:40px;height:40px;border-radius:50%;border:5px dashed #ff5a2a;animation:spin 2s linear infinite,pulse .6s ease-in-out infinite alternate}
+#dbg{position:absolute;left:8px;top:8px;font:500 12px/1.4 monospace;color:#fff;background:rgba(0,0,0,.6);padding:6px 8px;border-radius:6px;white-space:pre}
+@keyframes big{0%{transform:scale(2.2);opacity:0}18%{transform:scale(.94);opacity:1}28%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:scale(1.06)}}
+@keyframes bigin{0%{transform:scale(2);opacity:0}70%{transform:scale(.95);opacity:1}100%{transform:scale(1)}}
+@keyframes num{0%{opacity:0;margin-top:10px;scale:1.8}15%{opacity:1;scale:1}70%{opacity:1}100%{opacity:0;margin-top:-46px}}
+@keyframes feed{0%{opacity:0;translate:20px 0}8%{opacity:1;translate:0 0}85%{opacity:1}100%{opacity:0}}
+@keyframes pop{0%{scale:1.14}100%{scale:1}}
+@keyframes shake{25%{translate:-5px 0}75%{translate:5px 0}}
+@keyframes spin{to{rotate:360deg}}
+@keyframes pulse{to{opacity:.35}}
+
+/* ---- 画面 ---- */
+.screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:11px;pointer-events:auto;padding:20px}
+#title{background:linear-gradient(180deg,rgba(43,33,53,.0) 0%,rgba(43,33,53,.28) 100%)}
+h1{font:400 clamp(36px,5.6vw,76px)/0.95 "Dela Gothic One","Zen Maru Gothic",sans-serif;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;text-shadow:0 10px 0 var(--ink);letter-spacing:.02em}
+h1 span:nth-child(1){color:var(--fire)} h1 span:nth-child(3){color:var(--ice)} h1 span:nth-child(5){color:var(--bolt)}
+#recipes{display:grid;grid-template-columns:repeat(9,auto);gap:7px 5px;align-items:center;justify-items:stretch;padding:12px 14px}
+.rh{display:grid;place-items:center;padding-right:6px}
+.rh kbd{min-width:24px;height:24px;font-size:11px;box-shadow:0 2px 0 var(--ink)}
+.rc{display:flex;align-items:center;gap:5px;padding:3px 9px 3px 4px;border-radius:9px;font:900 13px/1.2 "Zen Maru Gothic",sans-serif;color:var(--ink);background:#fff;border:2px solid var(--ink);white-space:nowrap;cursor:pointer}
+.rc:hover{background:#fff3c4}
+.rc.lane{background:#fff3c4}
+.rc.sel{background:var(--bolt);box-shadow:0 3px 0 var(--ink);translate:0 -2px}
+.rc.hd{background:var(--ink);color:#fff;border-radius:999px;padding-right:12px}
+.rc.hd:hover{background:#4a3b5c}
+.rc.hd.sel{background:var(--bolt);color:var(--ink)}
+.rc.hd[data-b]{margin-bottom:5px} .rc.hd[data-a]{margin-right:5px}
+.rc .si{font-size:17px;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;border:2px solid var(--ink);color:var(--ink)}
+.rc.hd .si{border-radius:50%}
+@media (max-width:1500px){.rc{font-size:11px;padding:2px 6px 2px 3px;gap:3px}.rc .si{width:20px;height:20px;font-size:14px}#recipes{gap:3px 4px;padding:8px}}
+@media (max-width:1100px){.rc b{display:none}.rc{justify-content:center;padding:3px 9px}}
+@media (max-width:760px){.rc{padding:2px 4px}}
+#diff{display:flex;gap:12px}
+.btn{font:900 20px/1 "Zen Maru Gothic",sans-serif;color:var(--ink);padding:14px 26px;cursor:pointer;transition:translate .06s,box-shadow .06s}
+.btn:hover{translate:0 -2px;box-shadow:0 6px 0 var(--ink)} .btn:active{translate:0 3px;box-shadow:0 1px 0 var(--ink)}
+.btn.sel{background:var(--bolt)}
+.btn.go{font-size:28px;padding:18px 54px;background:var(--fire);color:#fff;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+#go,#go2{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:center}
+/* マルチプレイの部屋(第17版) */
+#lobby{background:linear-gradient(180deg,rgba(43,33,53,.05) 0%,rgba(43,33,53,.34) 100%);gap:16px}
+#lbJoin{display:flex;align-items:center;gap:10px;padding:10px 12px}
+#lbCode{width:230px;height:52px;padding:0 16px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:900 24px/1 "Zen Maru Gothic",sans-serif;color:var(--ink);letter-spacing:.12em;text-align:center;outline:none}
+#lbCode:focus{box-shadow:0 0 0 4px var(--bolt)}
+#lbSeats{display:flex;flex-direction:column;gap:10px}
+.seat{display:flex;align-items:center;gap:9px;min-width:340px;height:54px;padding:0 18px 0 12px;font:900 17px/1 "Zen Maru Gothic",sans-serif;color:var(--ink);border-radius:14px}
+.seat .hat{flex:none;width:28px;height:28px;border-radius:50% 50% 46% 46%;border:3px solid var(--ink);background:var(--c)}
+.seat .si{font-size:21px;display:grid;place-items:center;width:30px;height:30px;border-radius:7px;border:2px solid var(--ink)}
+.seat.me{outline:4px solid #fff;outline-offset:2px}
+.seat.cpu{opacity:.55;border-style:dashed;box-shadow:none}
+.seat .ho{margin-left:auto;padding:4px 9px;border-radius:999px;background:var(--ink);color:#fff;font-size:12px}
+#lbNote{padding:9px 16px;font:700 14px/1.5 "Zen Maru Gothic",sans-serif;color:var(--ink);max-width:min(560px,92vw);text-align:center}
+#lbStart:disabled{filter:grayscale(.9);opacity:.6;cursor:default;translate:none}
+#netwait{position:absolute;left:50%;top:86px;transform:translateX(-50%);padding:7px 16px;border-radius:999px;font:900 14px/1 "Zen Maru Gothic",sans-serif;color:var(--ink)}
+/* スキル一覧(第16版): 左に一覧、右下に選んだスキルの効果。うしろで実際に撃つ様子が流れる */
+#book{display:block;padding:0;pointer-events:none;--lw:min(408px,46vw)}
+@media (max-width:1000px){#book{--lw:min(408px,40vw)}.bk{font-size:20px;border-radius:7px}.bg{gap:4px}}
+#book>*{position:absolute;pointer-events:auto}
+#bkList{left:18px;top:18px;max-height:calc(100vh - 36px);width:var(--lw);padding:12px 14px 16px;overflow:auto;display:flex;flex-direction:column;gap:7px}
+.bh{display:flex;align-items:center;gap:8px;margin-top:5px;font:900 15px/1 "Zen Maru Gothic",sans-serif;color:var(--ink)}
+.bh:first-child{margin-top:0}
+.bh kbd{min-width:24px;height:24px;font-size:11px;box-shadow:0 2px 0 var(--ink)}
+.bg{display:grid;grid-template-columns:repeat(8,1fr);gap:5px}
+.bk{aspect-ratio:1;min-width:0;padding:0;border-radius:9px;border:2px solid var(--ink);background:var(--sc);display:grid;place-items:center;font-size:25px;color:var(--ink);cursor:pointer}
+.bk:hover{translate:0 -2px;box-shadow:0 3px 0 var(--ink)}
+.bk.sel,.bku.sel{box-shadow:0 0 0 3px var(--bolt),0 5px 0 var(--ink);translate:0 -2px}
+.bku{border:2px solid var(--ink);cursor:pointer;align-self:flex-start}
+#bkCard{right:18px;bottom:18px;width:min(540px,calc(100vw - var(--lw) - 54px));padding:14px 18px 16px;display:flex;flex-direction:column;gap:10px;color:var(--ink)}
+#bkCard h3{display:flex;align-items:center;gap:11px;font:900 25px/1 "Zen Maru Gothic",sans-serif}
+#bkCard h3 .si{flex:none;width:42px;height:42px;font-size:29px;border-radius:11px;border:3px solid var(--ink);background:var(--sc);display:grid;place-items:center}
+#bkCard h3 small{font:900 13px/1 "Zen Maru Gothic",sans-serif;padding:5px 9px;border-radius:999px;background:var(--ink);color:#fff}
+#bkCard p{font:700 15px/1.65 "Zen Maru Gothic",sans-serif}
+#bkCard p kbd{min-width:22px;height:22px;font-size:11px;box-shadow:0 2px 0 var(--ink);vertical-align:middle}
+.bcs{display:flex;flex-wrap:wrap;gap:6px}
+.bc{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;border:2px solid var(--ink);background:#fff;font:900 13px/1 "Zen Maru Gothic",sans-serif}
+.bc b{font-size:16px}
+.bc .si{width:22px;height:22px;font-size:16px;border-radius:6px;border:2px solid var(--ink);display:grid;place-items:center;margin-left:-4px}
+#bkBack{right:18px;top:18px}
+@media (max-width:760px){#bkList{width:auto;right:18px;max-height:46vh}#bkCard{left:18px;width:auto;bottom:12px}#bkBack{top:auto;bottom:calc(100% - 46vh - 84px);padding:10px 18px;font-size:16px}}
+#how{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;padding:12px 22px;font-size:15px}
+#how div{display:flex;align-items:center;gap:6px}
+#how .ms{width:22px;height:30px;border-radius:11px;box-shadow:0 3px 0 var(--ink)}
+#pause,#result{background:rgba(43,33,53,.55)}
+#pause{flex-direction:row;flex-wrap:wrap;gap:18px}
+.panel{padding:20px 30px;display:flex;flex-direction:column;gap:12px;align-items:center;min-width:340px}
+.panel h2{font:400 44px/1 "Dela Gothic One",sans-serif}
+.row{display:flex;align-items:center;gap:12px;width:100%;justify-content:space-between;font-size:16px}
+input[type=range]{accent-color:var(--fire);width:170px}
+input[type=checkbox]{width:22px;height:22px;accent-color:var(--fire)}
+#resTitle{font:400 clamp(60px,12vw,150px)/1 "Dela Gothic One",sans-serif;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;text-shadow:0 10px 0 var(--ink)}
+#resChips{display:flex;gap:12px}
+#loading{background:#f6cfae;font-size:22px}
+#loading .dots{display:flex;gap:10px} #loading .orb{animation:pulse .5s ease-in-out infinite alternate} #loading .orb:nth-child(2){animation-delay:.15s} #loading .orb:nth-child(3){animation-delay:.3s}
+#err{position:fixed;left:10px;right:10px;bottom:10px;padding:10px 14px;background:#fff;border:3px solid #d33;border-radius:10px;color:#a00;font:500 13px/1.4 monospace;white-space:pre-wrap;z-index:99}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js"}}</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud" class="layer" hidden>
+  <div id="bars"></div>
+  <div id="vig"></div>
+  <div id="top"></div>
+  <div id="warn" hidden></div>
+  <div id="netwait" class="tab" hidden></div>
+  <div id="feed"></div>
+  <div id="cross"></div>
+  <div id="nums"></div>
+  <div id="center"></div>
+  <div id="bl">
+    <div id="hp" class="bar"><i></i></div>
+    <div id="mp" class="bar"><i></i><b></b></div>
+  </div>
+  <div id="spell">
+    <div id="slots"></div>
+  </div>
+  <div id="pickup" class="tab" hidden></div>
+  <div id="spec" class="tab" hidden><kbd>Space</kbd>早送り</div>
+  <div id="dbg" hidden></div>
+</div>
+
+<div id="title" class="screen" hidden>
+  <h1><span>ミ</span><span>ク</span><span>ス</span><span>ペ</span><span>ル</span></h1>
+  <div id="recipes" class="tab"></div>
+  <div id="pick"></div>
+  <div id="diff"></div>
+  <div id="go"><button id="start" class="btn go tab">はじめる</button><button id="mpBtn" class="btn tab">マルチプレイ</button><button id="bookBtn" class="btn tab">スキル一覧</button></div>
+  <div id="how" class="tab">
+    <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>移動</div>
+    <div><i class="ms"></i>狙う</div>
+    <div><kbd>Space</kbd>ジャンプ</div>
+    <div><kbd>F</kbd>杖を持ち替え</div>
+    <div>長押しで溜め</div>
+  </div>
+</div>
+
+<div id="lobby" class="screen" hidden>
+  <div id="lbJoin" class="tab"><input id="lbCode" maxlength="16" placeholder="合言葉" autocomplete="off" spellcheck="false"><button id="lbGo" class="btn tab">入る</button></div>
+  <div id="lbSeats"></div>
+  <div id="lbNote" class="tab" hidden></div>
+  <div id="go2"><button id="lbStart" class="btn go tab">はじめる</button><button id="lbBack" class="btn tab">もどる</button></div>
+</div>
+
+<div id="book" class="screen" hidden>
+  <div id="bkList" class="tab"></div>
+  <div id="bkCard" class="tab"></div>
+  <button id="bkBack" class="btn tab">もどる</button>
+</div>
+
+<div id="pause" class="screen" hidden>
+  <div id="pick2"></div>
+  <div class="panel tab">
+    <h2>ひとやすみ</h2>
+    <label class="row">シェーダー<input id="oFx" type="checkbox" checked></label>
+    <label class="row">音量<input id="oVol" type="range" min="0" max="100" value="70"></label>
+    <label class="row">曲<input id="oMus" type="checkbox" checked></label>
+    <label class="row">画面のゆれ<input id="oShake" type="range" min="0" max="100" value="100"></label>
+    <label class="row">光のちらつきを減らす<input id="oFlash" type="checkbox"></label>
+    <button id="resume" class="btn go tab">つづける</button>
+    <button id="quit" class="btn tab">タイトルへ</button>
+  </div>
+</div>
+
+<div id="result" class="screen" hidden>
+  <div id="resTitle"></div>
+  <div id="resChips"></div>
+  <button id="again" class="btn go tab">もういちど</button>
+  <button id="back" class="btn tab">タイトルへ</button>
+</div>
+
+<div id="loading" class="screen"><div class="dots"><i class="orb e1"></i><i class="orb e2"></i><i class="orb e3"></i></div></div>
+<div id="err" hidden></div>
+
+<script>
+window.addEventListener('error', function (e) { var b = document.getElementById('err'); b.hidden = false; b.textContent += (e.message || e.error) + ' @' + (e.filename || '').split('/').pop() + ':' + e.lineno + '\n'; });
+window.addEventListener('unhandledrejection', function (e) { var b = document.getElementById('err'); b.hidden = false; b.textContent += 'promise: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason) + '\n'; });
+setTimeout(function () { if (!window.__booted) { var b = document.getElementById('err'); b.hidden = false; b.textContent += '読み込みが終わりません。three.js(cdn.jsdelivr.net)に届いていない可能性があります。\n'; } }, 12000);
+</script>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
