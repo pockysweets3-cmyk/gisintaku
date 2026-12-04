@@ -108,11 +108,12 @@ Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 24, bottom: -24, n
 sun.shadow.bias = -0.0006;
 sun.shadow.normalBias = 0.02; // characters receive shadows too (hat brim on the face, head on the body) without acne
 scene.add(sun);
-// ---- quality levels: lowered automatically while playing when the frame rate stays low (remembered in this browser) ----
+// ---- quality levels: lowered automatically while playing when the frame rate stays low (only for this visit: every page load starts at full quality) ----
 // 0 everything / 1 no ambient occlusion / 2 75% resolution + 2048 shadows / 3 55% resolution, no bloom
 const QPARAM = new URLSearchParams(location.search).get('q');
 const BASE_DPR = Math.min(devicePixelRatio, 2);
-let QLEVEL = QPARAM !== null ? clamp(+QPARAM || 0, 0, 3) : QUALITY === 'lite' ? 1 : clamp(+(localStorage.getItem('wr.q') || 0), 0, 3);
+let QLEVEL = QPARAM !== null ? clamp(+QPARAM || 0, 0, 3) : QUALITY === 'lite' ? 1 : 0;
+try { localStorage.removeItem('wr.q'); } catch (e) {} // an older build remembered the lowered level; forget it
 function applyQuality(l) {
   QLEVEL = l;
   if (aoPass) aoPass.enabled = l < 1;
@@ -131,7 +132,7 @@ function autoQuality(dt) {
   AUTOQ.t += dt; AUTOQ.n++;
   if (AUTOQ.t < 3) return;
   const f = AUTOQ.n / AUTOQ.t; AUTOQ.t = 0; AUTOQ.n = 0;
-  if (f < 50) { applyQuality(QLEVEL + 1); try { localStorage.setItem('wr.q', QLEVEL); } catch (e) {} AUTOQ.wait = 2; }
+  if (f < 50) { applyQuality(QLEVEL + 1); AUTOQ.wait = 2; }
 }
 applyQuality(QLEVEL);
 // rim light from the far end: a bright edge on the players' heads and shoulders as the camera sees them
