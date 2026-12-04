@@ -100,7 +100,7 @@ function drawMeshes(eye, center) {
   for (const ic of G.ices) GFX.draw(ic.mesh, IDENT, { alpha: 0.55 * clamp((ic.life - ic.t) * 2, 0, 1) });
 }
 function render(dt) {
-  const cv = GFX.canvas, px0 = Math.max(1, cv.clientWidth * cv.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, 1.5, Math.sqrt(2.2e6 / px0)) * Q.scale, w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr)); // 大きい画面でも描く点の数を約220万までにする
+  const cv = GFX.canvas, px0 = Math.max(1, cv.clientWidth * cv.clientHeight), dpr = Math.min(window.devicePixelRatio || 1, 1.5, GFX.soft ? Math.sqrt(2.2e6 / px0) : 9) * Q.scale, w = Math.max(2, Math.round(cv.clientWidth * dpr)), h = Math.max(2, Math.round(cv.clientHeight * dpr)); // GPUを使っていないときだけ、描く点の数を約220万までにする
   if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
   const cam = camCompute(dt), eye = cam.eye, close = G.mode === 'title' || (G.mode === 'result' && G.resultT > 0.9);
   // 1回目: 太陽から見た深さを描いて影の地図をつくる
@@ -310,8 +310,8 @@ function perfShow(real) { perfT += real; if (perfT < 0.5) return; perfT = 0; con
 function loop() {
   const now = performance.now(), real = Math.min(0.25, (now - lastF) / 1000 || 0.016); lastF = now; fpsA += (1 / Math.max(real, 0.001) - fpsA) * 0.05;
   if (!Q.lock && G.mode === 'race' && G.raceT > 1.5 && !document.hidden && real < 0.2) {
-    Q.t += real; if (real > 1 / 48) Q.low += real; if (real < 1 / 75) Q.hi += real;
-    if (Q.t > 2) { if (Q.low / Q.t > 0.35) { setQ(Q.lv + 1); Q.floor = Q.lv; } else if (Q.hi / Q.t > 0.9 && Q.lv > Q.floor) setQ(Q.lv - 1); Q.t = Q.low = Q.hi = 0; }
+    Q.t += real; if (real > 1 / 36) Q.low += real; if (real < 1 / 75) Q.hi += real;
+    if (Q.t > 2) { if (Q.low / Q.t > 0.6) { setQ(Q.lv + 1); Q.floor = Q.lv; } else if (Q.hi / Q.t > 0.9 && Q.lv > Q.floor) setQ(Q.lv - 1); Q.t = Q.low = Q.hi = 0; }
   }
   if (perfOn) perfShow(real);
   const gw = !(GFX.soft && G.mode === 'title'); if ($('gpuw').hidden !== gw) $('gpuw').hidden = gw;
