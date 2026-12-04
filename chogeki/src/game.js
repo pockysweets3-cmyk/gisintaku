@@ -24,6 +24,8 @@ export const config = {
   flashes: true,           // full-screen flashes on big moments (accessibility toggle)
   passGaugeSec: 0.9,       // s to fill the pass power gauge (hold pass / lofted / through)
   firstTimeWindow: 0.35,   // s: pass/shoot pressed before the ball arrives fires on touch (input buffer)
+  passPower: 1.3,          // multiplies pass ball speed (and how far a free-space pass goes)
+  shotPower: 1.3,          // multiplies shot ball speed (keeper save odds are scaled back so saves stay as common)
   simHz: 60,               // fixed simulation step
 };
 
@@ -251,7 +253,7 @@ function kick(p, tx, ty, sp, vz, silent) {
   const dx = tx - ball.x, dy = ty - ball.y, l = Math.hypot(dx, dy) || 1;
   ball.owner = null; ball.vx = dx / l * sp; ball.vy = dy / l * sp; ball.vz = vz; ball.z = Math.max(ball.z, 0.05);
   ball.lastTeam = p.team; ball.noPick = 0.1; ball.flight = null; ball.shot = null; p.kickCool = 0.35; p._kickId = (p._kickId || 0) + 1;
-  p._kickKind = vz > 2.5 ? 'loft' : sp >= 22 ? 'shot' : 'pass'; lastKicker = p; if (!silent) sfx.kick(clamp(sp / 32, 0, 1));
+  p._kickKind = vz > 2.5 ? 'loft' : sp >= 22 * config.passPower ? 'shot' : 'pass'; lastKicker = p; if (!silent) sfx.kick(clamp(sp / 32, 0, 1));
 }
 function laneOpen(p, t) {
   let m = 99; const ax = t.x - p.x, ay = t.y - p.y, L2 = ax * ax + ay * ay || 1;
@@ -275,7 +277,7 @@ function chooseReceiver(p, dx, dy, wantD) {
   }
   return best;
 }
-const want = c => 6 + c * 44;
+const want = c => (6 + c * 44) * config.passPower;
 let lastPass = null;
 function execPass(p, t, kind, c, dx, dy, opts) {
   const lv = opts.lv || passLevel, d = TEAM[p.team].dir;
@@ -295,10 +297,10 @@ function execPass(p, t, kind, c, dx, dy, opts) {
   if (!lofted) {
     const assisted = dd * 0.62 + 5.5, manual = 8 + c * 22;
     let sp = opts.factor ? assisted * opts.factor : lv <= 1 ? assisted : lv === 2 ? lerp(assisted, manual, 0.35) : manual;
-    sp = clamp(sp * err.pow, 6, 32);
+    sp = clamp(sp * err.pow * config.passPower, 6, 32 * config.passPower);
     kick(p, ball.x + rx2, ball.y + ry2, sp, 0.25);
   } else {
-    const L = (opts.factor ? dd * opts.factor : lv >= 4 ? 8 + c * 47 : dd) * err.pow, vh = 12 + Math.min(L, 55) * 0.17, tt = L / vh;
+    const KP = config.passPower, L = (opts.factor ? dd * opts.factor : lv >= 4 ? (8 + c * 47) * KP : dd) * err.pow, vh = (12 + Math.min(L, 55 * KP) * 0.17) * Math.sqrt(KP), tt = L / vh;
     kick(p, ball.x + rx2, ball.y + ry2, vh, 4.9 * tt);
   }
   ball.flight = { team: p.team, target: t, through: thr, kind, offs: players.filter(q => q.team === p.team && q !== p && isOffside(q)) }; stats.passA[p.team]++;
@@ -349,8 +351,8 @@ function shoot(p, power, aim, type) {
   const err = kickError(p, gx - ball.x, ty - ball.y, dd, p.st.finish, 'ground');
   const sd = err.sd * (type === 'finesse' ? 0.6 : 1) * (0.75 + power * 0.5);
   ty += gauss() * sd * dd * 0.9;
-  let sp = (15 + power * (9 + p.st.kick * 0.09)) * (type === 'finesse' ? 0.82 : 1), hz;
-  if (type === 'chip') { sp = 11 + power * 7; hz = 1.7 + power * 0.6; }
+  let sp = (15 + power * (9 + p.st.kick * 0.09)) * (type === 'finesse' ? 0.82 : 1) * config.shotPower, hz;
+  if (type === 'chip') { sp = (11 + power * 7) * Math.sqrt(config.shotPower); hz = 1.7 + power * 0.6; }
   else hz = 0.2 + power * 1.5 + rnd(-0.2, 0.8) * power * power * 1.2 + (power > 0.85 ? (power - 0.85) * rnd(4, 14) : 0);
   const t = dd / sp; kick(p, gx, ty, sp, (hz + 4.9 * t * t) / t, true);
   ball.shot = { team: p.team, power, special: false, by: p, checked: false, clashed: false, type }; ball.setp = null;
@@ -388,7 +390,7 @@ function finishSpecial() {
   if (kind === 'shot') {
     if (ball.owner !== p) return;
     const gx = p.team === 0 ? FL + 0.6 : -0.6, ty = MID + clamp(extra.aim || 0, -1, 1) * (GH - 0.9) + rnd(-0.3, 0.3);
-    const sp = 31 + tech.pow * 4, dd = Math.hypot(gx - ball.x, ty - ball.y);
+    const sp = (31 + tech.pow * 4) * (1 + (config.shotPower - 1) * 0.6), dd = Math.hypot(gx - ball.x, ty - ball.y);
     let tx = gx, tyy = ty, w = 0;
     if (tech.style === 'curve') { w = (ty < MID ? 1 : -1) * (p.team === 0 ? 1 : -1) * 1.3; const T = dd / sp, a = -w * T / 2, dx = gx - ball.x, dy = ty - ball.y; tx = ball.x + dx * Math.cos(a) - dy * Math.sin(a); tyy = ball.y + dx * Math.sin(a) + dy * Math.cos(a); }
     kick(p, tx, tyy, sp, 0, true); ball.z = 1.3; ball.vz = 0;
@@ -417,7 +419,7 @@ function finishSpecial() {
     let t = extra.pt ? receiverAt(p, extra.pt, 14) : null; if (!t) { const m = bestPass(p, true) || bestPass(p, false); t = m && m.t; }
     if (!t) return;
     const air = tech.style === 'air', lead = air ? 0 : 0.35, tx = t.x + t.vx * lead, ty = t.y + t.vy * lead, dd = Math.hypot(tx - ball.x, ty - ball.y);
-    const sp = air ? 20 : 26; kick(p, tx, ty, sp, air ? 4.9 * (dd / sp) : 0.2);
+    const sp = (air ? 20 : 26) * config.passPower; kick(p, tx, ty, sp, air ? 4.9 * (dd / sp) : 0.2);
     ball.flight = { team: p.team, target: t, through: false, kind: air ? 'lofted' : 'ground', offs: [], sup: tech }; ball.setp = null;
     if (t.role !== 'GK') setCtrl(p.team, t); sfx.shot(0.7); world.hitmark(ball.x, ball.y, 0.4, tech.col, 1.6);
   }
@@ -793,7 +795,7 @@ function stepBall(dt) {
       b.shot.checked = true;
       const dy = Math.abs(b.y - g.y), reach = 2.1;
       if (dy < reach && b.z < 2.7) {
-        let sv = clamp(0.97 - (sp - 17) * 0.033 - (dy / reach) * 0.42, 0.1, 0.93); if (b.shot.special) sv = 0.07;
+        let sv = clamp(0.97 - (sp / config.shotPower - 17) * 0.033 - (dy / reach) * 0.42, 0.1, 0.93); if (b.shot.special) sv = 0.07;
         g.dive = 0.45; g.diveDir = Math.sign(b.y - g.y);
         if (Math.random() < sv) {
           sfx.save(); stats.saves++; feel.fire('medium', { stop: 0.06 }); world.hitmark(b.x, b.y, b.z + 0.3, '#ffffff', 1.4); world.fx('hit_blue', b.x, b.y, b.z + 0.3, 2.8);
@@ -805,7 +807,7 @@ function stepBall(dt) {
     }
   }
   // magnet: a free ball that is slow and low enough curls into the nearest player's feet (stronger for the one you control)
-  if (b.noPick <= 0 && b.z < 1.2 && !b.shot && !supP && sp < 16 && !b.setp) {
+  if (b.noPick <= 0 && b.z < 1.2 && !b.shot && !supP && sp < 16 * config.passPower && !b.setp) {
     let mp = null, mk = 0;
     for (const p of players) {
       if (p.kickCool > 0 || p.stun > 0 || p.dive > 0) continue;
@@ -829,9 +831,9 @@ function stepBall(dt) {
       const d = Math.hypot(p.x - b.x, p.y - b.y); if (d < bd) { bd = d; best = p; }
     }
     if (best) {
-      if (best.role !== 'GK' && sp > 14 && !supP) {
+      if (best.role !== 'GK' && sp > 14 * config.passPower && !supP) {
         let pd = 99; for (const o of players) if (o.team !== best.team) pd = Math.min(pd, dist(o, best));
-        const miss = clamp((sp - 14) * 0.035 * (1.5 - best.st.drib / 100) + (pd < 2 ? 0.12 : 0) + (b.z > 0.5 ? 0.1 : 0), 0, 0.6);
+        const miss = clamp((sp - 14 * config.passPower) * 0.035 / config.passPower * (1.5 - best.st.drib / 100) + (pd < 2 ? 0.12 : 0) + (b.z > 0.5 ? 0.1 : 0), 0, 0.6);
         if (Math.random() < miss) { stats.miss++; b.vx = b.vx * 0.3 + rnd(-3, 3); b.vy = b.vy * 0.3 + rnd(-3, 3); b.vz = rnd(0.5, 2.5); b.noPick = 0.25; best.kickCool = 0.3; b.flight = null; b.lastTeam = best.team; return; }
       }
       if (b.flight && b.flight.team === best.team && b.flight.offs && b.flight.offs.includes(best)) { offsideCall(best); return; }
@@ -1456,6 +1458,31 @@ net.onMessage = m => {
   if (net.role === 'host' && m.t === 'i') { guestQ.push(unpackInput(m.i)); if (guestQ.length > 30) guestQ.splice(0, guestQ.length - 30); netAck = m.ts; }
   else if (net.role === 'guest' && m.t === 's') guestApply(m);
 };
+// ---------- Esc menu: resume / back to the title ----------
+const menu = document.getElementById('menu'), menuBtn = document.getElementById('menubtn');
+let paused = false;   // only offline matches stop; online the match keeps running for the other player
+const inMatch = () => state !== 'title' && state !== 'end';
+function openMenu() {
+  if (!inMatch() || !menu.hidden) return;
+  menu.hidden = false; paused = !net.connected; sfxRaw.confirm();
+  menu.querySelector('[data-m=resume]').focus();
+}
+function closeMenu() { menu.hidden = true; paused = false; acc = 0; gl.focus(); }
+function goHome() {
+  closeMenu();
+  if (net.connected) net.leave();   // the other side sees the disconnect (host: CPU takes over / guest: back to title)
+  backToTitle(); updatePill();
+}
+menu.addEventListener('click', e => {
+  const b = e.target.closest('[data-m]'); if (!b) { if (e.target === menu) closeMenu(); return; }
+  if (b.dataset.m === 'resume') closeMenu(); else goHome();
+});
+menuBtn.addEventListener('click', () => openMenu());
+addEventListener('keydown', e => {
+  if (e.code !== 'Escape' || e.repeat) return;
+  if (!lobby.hidden) { closeLobby(); return; }
+  if (menu.hidden) openMenu(); else closeMenu();
+});
 function backToTitle() { newMatch(); state = 'title'; ctrl = null; special = null; clash = null; banner = null; startBtn.hidden = false; startBtn.querySelector('b').textContent = 'キックオフ'; }
 pill.addEventListener('click', e => {
   if (!e.target.closest('[data-act=leave]')) return;
@@ -1466,6 +1493,8 @@ pill.addEventListener('click', e => {
 function updatePill() {
   const on = net.connected;
   pill.hidden = !on; onlineBtn.hidden = on || !(state === 'title' || state === 'end');
+  menuBtn.hidden = !inMatch();
+  if (!menu.hidden && !inMatch()) closeMenu();
   if (!on) return;
   pill.style.setProperty('--c', TEAM[mySide()].col);
   const ms = net.role === 'guest' ? `${Math.round(netPing)}ms` : '';
@@ -1524,6 +1553,7 @@ function frame(now) {
   }
   if (dbgFreeze) { render(real); requestAnimationFrame(frame); return; }   // tests: time only moves through __dbg.step
   let stepped = false;
+  if (paused) { render(real); requestAnimationFrame(frame); return; }
   if (!feel.stopped()) { acc += real; let n = 0; while (acc >= step && n < 5) { keepPrev(); update(step); if (goalFlash) netGoalFlash = true; acc -= step; n++; } if (n === 5) acc = 0; stepped = true; }
   else if (state === 'title' || state === 'end') update(step);
   if (netHosting()) { netAcc += real; if (netAcc >= 1 / 30) { netAcc %= 1 / 30; hostSnapshot(); } }
@@ -1565,7 +1595,7 @@ window.__omGame = {
   },
 };
 window.__dbg = {
-  world, gov,
+  world, gov, config,
   step(n) { for (let i = 0; i < n; i++) update(1 / 60); },
   freeze(v) { dbgFreeze = v; },
   auto(v) { autoplay = v; },
