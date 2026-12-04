@@ -17,6 +17,7 @@ import { initFx, fx as playFxRaw, updateFx } from './fx.js';
 import * as N from './net.js';
 import { buildStadium, buildCrowd } from './stage.js';
 import { MOVES, initHissatsu, fireMove as fireMoveRaw, updateHissatsu, ballHidden, heavyReturnFx as heavyReturnFxRaw, clearHissatsu as clearHissatsuRaw, wildCut, spBase } from './hissatsu.js';
+import { initGuide, openGuide, guideOpen, guideKey } from './guide.js';
 import { WILD, initWild, wildFresh, moveMul, reachMul, yMaxAdd, powerMul, useWild, wildOnHit, wildBounce, wildStep, wildRelease, wildPointReset, wildClones, aiWild, aiBall, wildVisual, wildClear, wildSnapP, wildApplyP, wildSnap, wildApply, wildGuestStep } from './wild.js';
 
 const { COURT, SHOTS, RACKETS, SURFACES, clamp } = L;
@@ -402,6 +403,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) return;
   snd.init();
   if (e.code === 'KeyM') { toggleMute(); return; }
+  if (guideOpen()) { guideKey(e); return; }
   if (G.mode === 'menu') { if (!$('net').classList.contains('hidden')) { if (e.code === 'Escape') $('netBack').click(); return; } menuKey(e); return; }
   if (e.code === 'Escape' || e.code === 'KeyP') { togglePause(); return; }
   if (e.code === 'KeyR' && G.mode !== 'menu' && !G.net) { startMatch(); return; }
@@ -2070,6 +2072,9 @@ async function exitNet() {
   G.net = false; G.nmap = null; G.netFlip = false; await N.leave(); $('net').classList.add('hidden'); toMenu();
 }
 $('online').onclick = openNet;
+initGuide({ charDot, current: () => G.opts.p0, snd });
+$('guideBtn').onclick = () => { snd.init(); snd.ui('open'); openGuide($('guideBtn')); };
+$('pauseGuide').onclick = () => { snd.ui('open'); openGuide($('pauseGuide')); };
 $('netMake').onclick = netHost;
 $('netJoin').onclick = netJoin;
 $('netCode').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') netJoin(); });

@@ -148,6 +148,46 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
 .gorow{display:flex;gap:10px}.gorow #go{flex:1}
 #online{border:0;width:64px;height:64px;border-radius:14px;background:var(--panel2);color:var(--chalk);display:grid;place-items:center;box-shadow:0 6px 0 #0a1424;transition:transform .1s}
 #online:active{transform:translateY(3px);box-shadow:0 3px 0 #0a1424}
+#guideBtn{border:0;width:64px;height:64px;border-radius:14px;background:var(--panel2);color:var(--chalk);display:grid;place-items:center;box-shadow:0 6px 0 #0a1424;transition:transform .1s}
+#guideBtn:active{transform:translateY(3px);box-shadow:0 3px 0 #0a1424}
+/* 技と球種 */
+#guide{z-index:30}
+.gcard{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(920px,94vw);max-height:90vh;display:grid;grid-template-rows:auto 1fr;overflow:hidden;animation:gIn .22s var(--ease)}
+@keyframes gIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
+.gtop{display:flex;align-items:center;justify-content:space-between;padding:14px 14px 10px 18px;border-bottom:1px solid var(--line)}
+.gtabs{display:flex;gap:6px}
+.gtabs button{border:0;border-radius:10px;height:42px;padding:0 20px;background:transparent;color:var(--dim);font:400 19px/1 var(--head)}
+.gtabs button.on{background:var(--chalk);color:var(--ink)}
+#gdClose svg{width:22px;height:22px}
+#gdBody{overflow:auto;padding:16px 18px 20px}
+.gshots{display:grid;grid-template-columns:1fr;max-width:780px;margin:0 auto}
+.gs:nth-child(4){margin-bottom:12px;border-bottom-color:var(--line)}
+.gs{display:grid;grid-template-columns:104px 96px 1fr;align-items:center;gap:12px;min-height:46px;border-bottom:1px solid rgba(243,239,226,.08)}
+.gs .gin{display:flex;align-items:center;justify-content:flex-end;gap:4px;font:400 16px/1 var(--head);color:#ffd23f}
+.gs .gin b{font:400 14px/1 var(--head);color:var(--dim)}
+.gs .gin .ms{width:21px;height:28px;flex:none}
+.gs > b{font:400 17px/1.1 var(--head)}
+.gs .gt{font-size:15px;line-height:1.45;color:var(--chalk)}
+.gs .tb{font:400 13px/1 var(--head);border:1px solid var(--line);border-radius:8px;padding:6px 8px;color:var(--chalk);white-space:nowrap}
+.gch{display:block;width:52px;height:10px;border-radius:5px;background:#24395a;overflow:hidden}.gch i{display:block;height:100%;width:100%;background:linear-gradient(90deg,var(--ball) 70%,#fff)}
+.gchars{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;margin-bottom:16px}
+.gc{border:0;border-radius:10px;background:var(--panel2);color:var(--chalk);display:grid;justify-items:center;gap:5px;padding:9px 2px 8px;font:400 13px/1 var(--head)}
+.gc.on{background:var(--chalk);color:var(--ink)}
+.gdet{display:grid;grid-template-columns:1fr 1fr;gap:12px 22px;align-items:start}
+.gh{grid-column:1/-1;display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.gh h3{margin:0;font:400 34px/1 var(--head)}.gh span{color:var(--dim);font-size:14px}
+.gm{display:grid;grid-template-columns:24px 1fr;gap:10px;color:var(--mc)}
+.gm b{font:400 20px/1.2 var(--head);color:var(--mc)}
+.gm em{font-style:normal;font-size:12px;color:var(--dim);margin-left:10px}
+.gm p{margin:4px 0 0;font-size:15px;line-height:1.5;color:var(--chalk)}
+.gm p.tr{margin:0}
+.gbars{display:grid;grid-template-columns:22px 1fr;gap:6px 8px;align-items:center;font-size:12px;color:var(--dim)}
+.gbars i{display:block;height:6px;border-radius:3px;background:var(--chalk)}
+@media (hover:hover) and (pointer:fine){.gtabs button:not(.on):hover,.gc:not(.on):hover{background:var(--panel2);color:var(--chalk);filter:brightness(1.2)}}
+.gtabs button:focus-visible,.gc:focus-visible,#gdClose:focus-visible,#guideBtn:focus-visible{outline:3px solid var(--chalk);outline-offset:2px}
+@media (max-width:760px){.gchars{grid-template-columns:repeat(5,1fr)}.gdet{grid-template-columns:1fr}.gh h3{font-size:28px}
+  .gs{grid-template-columns:auto 1fr;grid-template-areas:"n i" "t t";gap:4px 10px;padding:8px 0}.gs > b{grid-area:n}.gs .gin{grid-area:i;justify-content:flex-start}.gs .gt{grid-area:t;font-size:14px}}
+@media (prefers-reduced-motion:reduce){.gcard{animation:none}}
 #netHome{display:grid;gap:12px}#netHome.off{opacity:.35;pointer-events:none}
 .netjoin{display:flex;gap:10px}.netjoin .btn{flex:0 0 96px}
 #netCode{flex:1;min-width:0;height:52px;border:2px solid var(--line);border-radius:14px;background:var(--panel2);color:var(--chalk);font:400 30px/1 var(--head);letter-spacing:.3em;text-align:center;text-transform:uppercase}
@@ -300,6 +340,7 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
     </div>
     <div class="gorow">
       <button id="go">スタート</button>
+      <button id="guideBtn" class="sq" aria-label="技と球種" title="技と球種"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5.5C6.5 4 9.5 4 12 5.5v14c-2.5-1.5-5.5-1.5-8 0zM20 5.5C17.5 4 14.5 4 12 5.5v14c2.5-1.5 5.5-1.5 8 0z"/></svg></button>
       <button id="online" aria-label="オンライン対戦" title="オンライン対戦"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="8" cy="8" r="3.2"/><circle cx="16" cy="8" r="3.2"/><path d="M2.5 19c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2M10.5 19c.6-3.4 2.8-5.2 5.5-5.2s4.9 1.8 5.5 5.2"/></svg></button>
     </div>
   </div>
@@ -328,7 +369,12 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   <div id="netMsg"></div>
   <button class="btn" id="netBack">もどる</button>
 </div></div>
-<div id="pause" class="over hidden"><div class="card"><h2>PAUSE</h2><button class="btn main" id="resume">つづける</button><button class="btn" id="quit">メニューへ</button></div></div>
+<div id="pause" class="over hidden"><div class="card"><h2>PAUSE</h2><button class="btn main" id="resume">つづける</button><button class="btn" id="pauseGuide">技と球種</button><button class="btn" id="quit">メニューへ</button></div></div>
+<div id="guide" class="over hidden" role="dialog" aria-modal="true" aria-label="技と球種"><div class="gcard">
+  <div class="gtop"><div class="gtabs" role="tablist"><button data-tab="shot" role="tab">球種</button><button data-tab="char" role="tab">キャラ</button></div>
+  <button id="gdClose" class="ib" aria-label="閉じる (Esc)" title="閉じる (Esc)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div id="gdBody"></div>
+</div></div>
 <div id="result" class="over hidden"><div class="card"><h2 id="rtitle">WIN</h2><div id="rbug"></div><div id="rstats"></div><button class="btn main" id="again">もう一度</button><button class="btn" id="tomenu">メニューへ</button></div></div>
 
 <div id="touch" class="hidden">
