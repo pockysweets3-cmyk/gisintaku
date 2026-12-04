@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>超撃フットボール 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=M+PLUS+1p:wght@500;800&display=swap">
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="超撃フットボール 3D"></canvas>
+<div id="paper" aria-hidden="true"></div>
+<canvas id="hud" aria-hidden="true"></canvas>
+<div id="hints" aria-label="操作"></div>
+<div id="touch"></div>
+<button id="start" type="button"><kbd>Space</kbd><b>キックオフ</b></button>
+<button id="online" type="button">オンライン対戦</button>
+<div id="lobby" hidden>
+  <div class="lb-card">
+    <button class="lb-x" type="button" data-act="close" aria-label="閉じる"></button>
+    <div class="lb-pick" data-view="pick">
+      <button type="button" data-act="host"><i class="ic-host"></i>部屋をつくる</button>
+      <button type="button" data-act="join"><i class="ic-join"></i>部屋に入る</button>
+    </div>
+    <div class="lb-host" data-view="host" hidden>
+      <div class="lb-code" aria-live="polite">····</div>
+      <button type="button" class="lb-copy" data-act="copy">招待リンクをコピー</button>
+      <div class="lb-wait" aria-hidden="true"><i></i><i></i><i></i></div>
+      <button type="button" class="lb-back" data-act="back" aria-label="戻る"></button>
+    </div>
+    <form class="lb-join" data-view="join" hidden>
+      <input maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="ABCD" aria-label="部屋のコード">
+      <button type="submit">入る</button>
+      <button type="button" class="lb-back" data-act="back" aria-label="戻る"></button>
+    </form>
+    <p class="lb-msg" role="status"></p>
+  </div>
+</div>
+<div id="netpill" hidden><b></b><span></span><button type="button" data-act="leave" aria-label="切断"></button></div>
+<script type="module" src="./src/game.js"></script>
+</body>
+</html>

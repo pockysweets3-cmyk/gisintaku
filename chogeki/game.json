@@ -1,0 +1,33 @@
+{
+  "id": "chogeki-football",
+  "title": "超撃フットボール 3D",
+  "description": "eFootball-style 7-a-side matches in a floodlit 3D stadium, where a shared technique gauge unlocks original special shots, dribbles, blocks and keeper saves that collide in power clashes.",
+  "genre": "casual",
+  "style": "3d",
+  "setting": "modern",
+  "multiplayer": true,
+  "maxPlayers": 2,
+  "status": "building",
+  "cover": "cover.webp",
+  "entry": "index.html",
+  "controls": "WASD move, mouse aims. Left click / K pass or press, right click / J hold to shoot or tackle, Shift dash, Q or wheel switch player, 1-3 techniques, mash during clashes. Gamepad supported.",
+  "plays": 0,
+  "likes": 0,
+  "dislikes": 0,
+  "createdAt": "2026-11-30T00:00:00.000Z",
+  "updatedAt": "2026-11-30T00:00:00.000Z",
+  "orientation": "landscape",
+  "tags": ["sports", "soccer", "3d"],
+  "i18n": {
+    "ja": {
+      "title": "超撃フットボール 3D",
+      "description": "ナイター照明の3Dスタジアムで戦う7人制サッカー。eFootball風のパスとシュートに、ゲージを使う必殺技と、キーパーとの技のぶつかり合いを加えた。",
+      "controls": "WASDで移動、マウスで狙う。左クリック/Kでパス・プレス、右クリック/J長押しでシュート・タックル、Shiftでダッシュ、Q/ホイールで選手切替、1〜3で技、技の対決中は連打。"
+    },
+    "zh-CN": {
+      "title": "超击足球 3D",
+      "description": "在夜场灯光的3D球场进行7人制足球。真实的传球与射门手感，加上消耗能量槽的必杀技与门将对决。",
+      "controls": "WASD移动，鼠标瞄准。左键/K传球或逼抢，右键/J长按射门或铲断，Shift冲刺，Q/滚轮切换球员，1-3发动技能，对决时连打。"
+    }
+  }
+}
