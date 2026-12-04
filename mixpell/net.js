@@ -143,6 +143,8 @@ export function createSession(tp, cb = {}, clock = () => performance.now()) {
       return o;
     },
     isBot: (s, g) => drops[s] !== undefined && g >= drops[s],
+    // 余裕: いちばん遅れている相手の入力が、コマ g より何コマ先まで届いているか(相手がいなければ十分大きい値)
+    slack(g) { let m = 99; for (let s = 0; s < cfg.seats.length; s++) if (s !== seat && drops[s] === undefined) m = Math.min(m, maxG[s] - g); return m; },
     // 相手待ちの間は、自分の直近の入力を送り直す(取りこぼしで互いに待ち続けないように)
     resend(simG) {
       if (state !== 'play') return;
@@ -196,23 +198,27 @@ export function localTransport(code, sim) {
 // ---- 進行: 自分の入力を先送りで置き、全員ぶんそろったコマから進める ----
 // sample(): いまの自分の入力(packInput 済み)。apply(inputs, g): 1コマ(1/60秒)進める。hash(): 状態の指紋
 export function createRunner(ses, DT) {
-  let simT = 0, acc = 0, stalled = false, pushed = -1, resendAt = 0, waited = 0;
+  let simT = 0, acc = 0, stalled = false, pushed = -1, resendAt = 0, waited = 0, rate = 1, stalls = 0;
   return {
-    get simT() { return simT; }, get stalled() { return stalled; }, get waited() { return waited; }, get alpha() { return stalled ? 1 : cl(acc / DT, 0, 1); },
-    advance(dt, sample, apply, hash, maxSteps = 6) {
+    get simT() { return simT; }, get stalled() { return stalled; }, get waited() { return waited; }, get rate() { return rate; }, get stalls() { return stalls; }, get alpha() { return stalled ? 1 : cl(acc / DT, 0, 1); },
+    advance(dt, sample, apply, hash, maxSteps = 12) {
       if (ses.state !== 'play') return 0;
       const cfg = ses.cfg; let n = 0;
       if (stalled) { // 相手待ち: そろうまで進めず、自分の直近の入力を送り直す(取りこぼしで互いに待ち続けないように)
         const g = (simT / GROUP) | 0;
         if (!ses.ready(g)) { waited += dt; resendAt -= dt; if (resendAt <= 0) { resendAt = 0.1; ses.resend(g); } ses.poll(g, true); return 0; }
-        stalled = false; waited = 0; acc = -DT * 1.5; // 待たされたぶん、自分の時計を少し遅らせる(次から間に合うように)
+        stalled = false; waited = 0; acc = 0;
       }
-      acc = Math.min(acc + dt, 0.3);
+      // 相手の入力がぎりぎりにしか届いていないときは、自分の時計を数%だけ遅くして余裕を作る(止まってカクつくより、なめらかに合わせる)。
+      // 余裕が大きすぎる(自分が遅れている)ときは、数%速くして追いつく
+      const sl = ses.slack((simT / GROUP) | 0), want = sl < 0.5 ? 0.92 : sl < 1.2 ? 0.97 : sl > cfg.delay + 1.5 ? 1.05 : 1;
+      rate += (want - rate) * Math.min(1, dt * 6);
+      acc = Math.min(acc + dt * rate, 0.3);
       while (acc >= DT && n < maxSteps) {
         const g = (simT / GROUP) | 0;
         if (simT % GROUP === 0) {
           if (pushed < g + cfg.delay) { pushed = g + cfg.delay; ses.pushLocal(pushed, sample()); }
-          if (!ses.ready(g)) { stalled = true; resendAt = 0.1; break; }
+          if (!ses.ready(g)) { stalled = true; stalls++; resendAt = 0.1; break; }
         }
         apply(ses.inputsFor(g), g); simT++; acc -= DT; n++;
         if (simT % (GROUP * 30) === 0) { ses.report(simT / GROUP, hash()); ses.forget(simT / GROUP); }

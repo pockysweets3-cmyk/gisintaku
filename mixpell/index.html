@@ -93,6 +93,7 @@ svg.ic{width:1em;height:1em;vertical-align:-0.12em;fill:none;stroke:currentColor
 #pickup .si{font-size:21px;display:grid;place-items:center;width:30px;height:30px;border-radius:7px;border:2px solid var(--ink);background:var(--sc)}
 #spec{position:absolute;left:50%;bottom:150px;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:8px 16px;border-radius:999px}
 #warn{position:absolute;left:50%;top:70px;transform:translateX(-50%);width:40px;height:40px;border-radius:50%;border:5px dashed #ff5a2a;animation:spin 2s linear infinite,pulse .6s ease-in-out infinite alternate}
+#gpuNote{margin:10px auto 0;max-width:560px;padding:8px 14px;border-radius:10px;background:rgba(120,40,0,.55);border:1px solid rgba(255,190,90,.6);color:#ffe2b0;font-size:13px;line-height:1.5;text-align:center}
 #dbg{position:absolute;left:8px;top:8px;font:500 12px/1.4 monospace;color:#fff;background:rgba(0,0,0,.6);padding:6px 8px;border-radius:6px;white-space:pre}
 @keyframes big{0%{transform:scale(2.2);opacity:0}18%{transform:scale(.94);opacity:1}28%{transform:scale(1)}75%{opacity:1}100%{opacity:0;transform:scale(1.06)}}
 @keyframes bigin{0%{transform:scale(2);opacity:0}70%{transform:scale(.95);opacity:1}100%{transform:scale(1)}}
@@ -219,6 +220,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--fire)}
   <div id="pick"></div>
   <div id="diff"></div>
   <div id="go"><button id="start" class="btn go tab">はじめる</button><button id="mpBtn" class="btn tab">マルチプレイ</button><button id="bookBtn" class="btn tab">スキル一覧</button></div>
+  <div id="gpuNote" hidden>このブラウザはグラフィックボードを使っていません。ブラウザの設定で「グラフィック アクセラレーション」をオンにして再起動すると、なめらかになります</div>
   <div id="how" class="tab">
     <div><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>移動</div>
     <div><i class="ms"></i>狙う</div>

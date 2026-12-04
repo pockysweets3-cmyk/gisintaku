@@ -31,6 +31,10 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
   renderer.shadowMap.enabled = true;
+  // ブラウザがグラフィックボードを使わず、CPUで絵を描いているか(ハードウェア アクセラレーションが切れている等)。その場合はとても遅いので、最初から軽い画質にする
+  let gpuName = '';
+  try { const g = renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); gpuName = String(g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER) || ''); } catch (e) { /* 名前が取れない */ }
+  const software = /basic render|swiftshader|llvmpipe|software|softpipe/i.test(gpuName);
   const scene = new THREE.Scene();
   scene.fog = new THREE.Fog(0xf6cfae, 70, 300);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
@@ -1650,13 +1654,22 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     glow.update(dt, camera.quaternion); smoke.update(dt, camera.quaternion); streaks.update(dt, camera.position); puffs.warm.update(dt); puffs.cold.update(dt); puffs.dark.update(dt);
   }
 
-  function resize(w, h) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h); }
-  function render() { renderer.info.reset(); if (fxOn && !fxBroken) post.render(frameDt); else { renderer.setRenderTarget(null); renderer.render(scene, camera); } }
+  let lastW = 16, lastH = 16, quality = 0;
+  function resize(w, h) { lastW = w; lastH = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); post.setSize(w, h); }
+  function render() { renderer.info.reset(); if (fxOn && quality < 3 && !fxBroken) post.render(frameDt); else { renderer.setRenderTarget(null); renderer.render(scene, camera); } }
+  // 画質の段階(第18版): 0 ふつう / 1 解像度を落とす・影を粗く / 2 さらに解像度を落とし、影なし / 3 光の後処理もなし。遅い端末で game.js が自動で下げる
+  function setQuality(q) {
+    q = Math.max(0, Math.min(3, q | 0)); if (q === quality) return; quality = q;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5) * [1, 0.75, 0.6, software ? 0.4 : 0.5][q]);
+    const size = q === 0 ? 2048 : 1024; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
+    sun.castShadow = q < 2;
+    resize(lastW, lastH);
+  }
   function project(x, y, z, out) {
     tmpV.set(x, y, z).project(camera);
     out.x = (tmpV.x * 0.5 + 0.5); out.y = (-tmpV.y * 0.5 + 0.5); out.vis = tmpV.z < 1 && tmpV.z > -1;
     return out;
   }
   function warm() { resetRound(null); }
-  return { pulse, special, fxs, setMe: (id) => { meId = id; }, setHidden: (id) => { hiddenId = id; }, setFx: (on) => { fxOn = on; }, setLessFlash: (v) => { opt.lessFlash = v; }, get fxActive() { return fxOn && !fxBroken; }, hooks, renderer, scene, camera, mages, sync, onEvent, aimPreview, resize, project, warm, render, orbPos, burstFire, explosion };
+  return { setQuality, get quality() { return quality; }, software, gpuName, pulse, special, fxs, setMe: (id) => { meId = id; }, setHidden: (id) => { hiddenId = id; }, setFx: (on) => { fxOn = on; }, setLessFlash: (v) => { opt.lessFlash = v; }, get fxActive() { return fxOn && !fxBroken; }, hooks, renderer, scene, camera, mages, sync, onEvent, aimPreview, resize, project, warm, render, orbPos, burstFire, explosion };
 }

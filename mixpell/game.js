@@ -110,6 +110,7 @@ const pad = { lx: 0, ly: 0, rx: 0, ry: 0, fire: false, spec: false, prev: [], na
 addEventListener('keydown', (e) => {
   if (e.repeat && scene === 'play') return;
   keys.add(e.code);
+  if (e.code === 'F3') { showDbg = !showDbg; if (!showDbg && !DEBUG) $('dbg').hidden = true; e.preventDefault(); return; } // F3: 速さ(fps)と通信の様子を出す
   if (scene === 'book') { if (e.code === 'Escape') closeBook(); return; }
   if (scene === 'lobby') { if (e.code === 'Escape') toTitle(); if (e.code === 'Enter' && document.activeElement === $('lbCode')) joinRoom(); return; }
   if (scene === 'play') {
@@ -252,7 +253,8 @@ function buildLobby() {
   // 試合中に画面が隠れると、ブラウザは描画の合図をほぼ止める。そのままだと全員が待たされるので、隠れても止まらない Worker の合図で試合だけ進める
   try {
     const beat = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], { type: 'text/javascript' })));
-    beat.onmessage = () => { const n = performance.now(); if (net && scene === 'play' && n - lastFrameAt > 60) runFrame(n, 0.1, 40, true); };
+    // (描画の合図が遅い端末でも、試合と通信だけは1秒に60回の調子を保つ。相手を待たせないため。その場合、絵は描かない)
+    beat.onmessage = () => { const n = performance.now(); if (net && scene === 'play' && n - lastFrameAt > 24) runFrame(n, 0.1, 40, true, true); };
   } catch (e) { /* Worker が使えない所では、画面が出ている間だけ進む */ }
 }
 function openLobby() {
@@ -795,14 +797,24 @@ function tick(s, getInput) {
   const evs = step(s, getInput ? { [ME]: getInput() } : null);
   return evs;
 }
-let lastFrameAt = 0;
-function frame(now) { requestAnimationFrame(frame); runFrame(now, 0.1, 40, false); }
+let lastFrameAt = 0, lastDrawAt = 0, lastSyncAt = 0;
+// 画質の自動調整(第18版): 遅い端末では、解像度 → 影 → 光の後処理 の順に軽くする。速さが戻れば、2回までは元に戻す
+let qLevel = 0, qLow = 0, qHigh = 0, qUps = 0, fpsEma = 60, showDbg = false;
+if (view.software) { qLevel = 3; qUps = 9; view.setQuality(3); $('gpuNote').hidden = false; } // CPUで描いているブラウザ: 最初からいちばん軽く(上げ直さない)
+function autoQuality(rd) {
+  if (rd <= 0 || rd > 0.4 || (state && state.phase === 'countdown')) return; // 始まってすぐの引っかかりは数えない
+  fpsEma += (1 / rd - fpsEma) * Math.min(1, rd * 2);
+  if (fpsEma < 42) { qLow += rd; qHigh = 0; } else if (fpsEma > 57) { qHigh += rd; qLow = 0; } else { qLow = Math.max(0, qLow - rd); qHigh = 0; }
+  if (qLow > 2.5 && qLevel < 3) { qLevel++; view.setQuality(qLevel); qLow = 0; fpsEma = 60; }
+  else if (qHigh > 25 && qLevel > 0 && qUps < 2) { qLevel--; qUps++; view.setQuality(qLevel); qHigh = 0; }
+}
+function frame(now) { requestAnimationFrame(frame); runFrame(now, 0.1, 40, false, false); }
 // 確認用(自動操縦のときだけ): ウィンドウが隠れて描画の合図が来なくなっても、タイマーで試合を進める
 if (AUTO) setInterval(() => { const n = performance.now(); if (lastFrameAt && n - lastFrameAt > 500) runFrame(n, 1.2, 600, true); }, 250);
-function runFrame(now, maxDt, maxSteps, noStop) {
+function runFrame(now, maxDt, maxSteps, noStop, noDraw) {
   lastFrameAt = performance.now();
   const dt = clamp((now - lastNow) / 1000, 0, maxDt); lastNow = now;
-  frames++; fpsT += dt; if (fpsT >= 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; }
+  if (!noDraw) { frames++; const rd = clamp((now - lastDrawAt) / 1000, 0, 0.5); lastDrawAt = now; fpsT += rd; if (fpsT >= 0.5) { fps = frames / fpsT; frames = 0; fpsT = 0; } if (scene === 'play' && !paused && document.visibilityState !== 'hidden') autoQuality(rd); }
   pollPad(dt);
   let s = null;
   if (scene === 'play' || scene === 'result') {
@@ -846,13 +858,16 @@ function runFrame(now, maxDt, maxSteps, noStop) {
     drawHud(s, dt);
   } else view.aimPreview(null);
   view.setMe(scene === 'play' || scene === 'book' ? ME : -1);
-  view.sync(s, alphaNow, paused ? 0 : dt * (scene === 'play' ? (performance.now() < hitStopUntil && !AUTO ? 0.05 : slow) : 1), prev); // 止めの間は粒子も止まる
+  if (noDraw) return; // 試合と通信だけ進めた(絵は次の描画の合図で描く)
+  const vd = clamp((now - lastSyncAt) / 1000, 0, 0.1); // 絵の時間は、前に描いてからの実時間で進める(絵を描かないコマをはさんでも、粒子の速さが変わらないように)
+  view.sync(s, alphaNow, paused ? 0 : vd * (scene === 'play' ? (performance.now() < hitStopUntil && !AUTO ? 0.05 : slow) : 1), prev); // 止めの間は粒子も止まる
+  lastSyncAt = now;
   if (document.visibilityState !== 'hidden') view.render();
 
-  if (DEBUG) {
+  if (DEBUG || showDbg) {
     const r = view.renderer.info.render;
     $('dbg').hidden = false;
-    $('dbg').textContent = `fps ${fps.toFixed(0)}  draw ${r.calls}  tri ${r.triangles}\n${scene} ${s.phase} R${s.round} t${s.fightT.toFixed(1)} safe ${s.safeR.toFixed(1)}\nhp ${s.ents.map((e) => Math.max(0, e.hp)).join(' ')}  wins ${s.ents.map((e) => e.wins).join(' ')}\nblocks ${s.blocks.length} props ${s.props.length} zones ${s.zones.length} broken ${s.stats.levelsBroken} throws ${s.stats.throws} fx ${view.fxActive ? 'on' : 'off'}`;
+    $('dbg').textContent = `fps ${fps.toFixed(0)}  画質 ${qLevel}${view.software ? ' (CPU描画)' : ''}  draw ${r.calls}  tri ${r.triangles}${net && runner ? `\n通信 先送り ${net.cfg ? net.cfg.delay : '-'}  待ち ${runner.stalls}回  調子 ${(runner.rate * 100).toFixed(0)}%` : ''}\n${scene} ${s.phase} R${s.round} t${s.fightT.toFixed(1)} safe ${s.safeR.toFixed(1)}\nhp ${s.ents.map((e) => Math.max(0, e.hp)).join(' ')}  wins ${s.ents.map((e) => e.wins).join(' ')}\nblocks ${s.blocks.length} props ${s.props.length} zones ${s.zones.length} broken ${s.stats.levelsBroken} throws ${s.stats.throws} fx ${view.fxActive ? 'on' : 'off'}`;
   }
 }
 function resize() { view.resize(innerWidth, innerHeight); }
@@ -863,7 +878,7 @@ view.setFx(opt.fx); view.setLessFlash(opt.lessFlash);
 view.hooks.shaderError = (log) => { const b = $('err'); b.hidden = false; b.textContent += 'シェーダーのエラー(後処理を切って続行): ' + log + '\n'; };
 buildStatic(); resize();
 view.warm();
-window.__game = { get state() { return state || demo; }, view, cam, audio, get scene() { return scene; }, startMatch, toTitle, get net() { return net; }, get runner() { return runner; }, get me() { return ME; }, hashState };
+window.__game = { get state() { return state || demo; }, view, cam, audio, get scene() { return scene; }, startMatch, toTitle, get net() { return net; }, get runner() { return runner; }, get me() { return ME; }, hashState, get fps() { return fps; }, get quality() { return qLevel; }, gpu: view.gpuName, software: view.software };
 requestAnimationFrame((t) => {
   lastNow = t; show('loading', false); toTitle();
   if (/room-[a-z0-9]/i.test(hash)) openLobby();
