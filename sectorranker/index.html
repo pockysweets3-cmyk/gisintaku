@@ -1233,7 +1233,7 @@ function vfxFrame(m,i){const d=m.userData.d,u=m.material.uniforms.uOff.value;u.s
 // 1回再生して消す。size=世界の大きさ。置き方が足もとのものは、絵の下20%が地面に来るように持ち上げる
 const VFXPOOL={};
 // 確認用の計測(#perf のときだけ)
-let PF=location.hash==='#perf';addEventListener('hashchange',()=>{PF=location.hash==='#perf';});
+let PF=location.hash==='#perf';addEventListener('hashchange',()=>{PF=location.hash==='#perf';if(!PF&&typeof PERF!=='undefined'&&PERF.el){PERF.el.remove();PERF.el=null;}});
 function vfx(id,x,y,z,size,col,rot){if(PF)window.PERFTAG=(window.PERFTAG||'')+id[0];if(!scene||!VFXD[id])return null;if(VFXL.length>70){const o=VFXL.shift();scene.remove(o.m);(VFXPOOL[o.m.userData.id]=VFXPOOL[o.m.userData.id]||[]).push(o.m);}
  let m=(VFXPOOL[id]||[]).pop();if(m){const U=m.material.uniforms;U.uSize.value=size;U.uRot.value=rot||0;U.uCol.value.set(col===undefined?0xffffff:col);U.uA.value=1;}else{m=vfxMesh(id,size,col,rot);m.userData.id=id;}m.position.set(x,y+(m.userData.d[3]==='g'?size*.3:0),z);scene.add(m);vfxFrame(m,0);VFXL.push({m,t0:performance.now()/1000});return m;}
 // 繰り返し再生(親に付けて、見えている間だけコマを進める)
