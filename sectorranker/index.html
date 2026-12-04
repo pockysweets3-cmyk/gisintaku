@@ -788,7 +788,7 @@ let cw=0,ch=0,dpr=1,ok3d=typeof THREE!=='undefined',renderer=null,scene=null,cam
 const cam={yaw:0,pitch:-.12,p:[0,0,0],f:[0,0,1],r:[1,0,0],fh:[0,0,1],aim:null,aimEnemy:false};
 const M={units:[],bullets:new Map(),fx:[],walls:new Map(),pads:new Map(),slashes:new Map(),sid:null};
 function resize(){dpr=Math.min(window.devicePixelRatio||1,coarse?1.5:2);cw=innerWidth;ch=innerHeight;hc.width=cw*dpr;hc.height=ch*dpr;if(OLRES)OLRES.value.set(cw,ch);
- if(renderer){renderer.setPixelRatio(dpr);renderer.setSize(cw,ch,false);camera.aspect=cw/ch;camera.updateProjectionMatrix();if(FX.comp){FX.comp.setPixelRatio(dpr);FX.comp.setSize(cw,ch);}}}
+ if(renderer){renderer.setPixelRatio(dpr*RS);renderer.setSize(cw,ch,false);camera.aspect=cw/ch;camera.updateProjectionMatrix();if(FX.comp){FX.comp.setPixelRatio(dpr*RS);FX.comp.setSize(cw,ch);}}}
 // 近未来の街の壁: 面の継ぎ目と帯状の窓。明かりのついた窓は発光マップにも描く(夕暮れでも光る)
 function futTex(rows,cols,wall,glass,seed,apt){try{const W2=64*cols,H2=64*rows,c=document.createElement('canvas'),e=document.createElement('canvas');c.width=e.width=W2;c.height=e.height=H2;
  const g=c.getContext('2d'),h=e.getContext('2d');h.fillStyle='#000';h.fillRect(0,0,W2,H2);
@@ -894,7 +894,7 @@ function buildScene(){
  const FOG=0xcfd9e2;scene=new THREE.Scene();scene.background=new THREE.Color(0xcfd9e2);scene.fog=new THREE.Fog(FOG,1500,5600);
  camera=new THREE.PerspectiveCamera(FOV0,1,1,7000);scene.add(skyDome());
  scene.add(new THREE.HemisphereLight(0xe4f0ff,0x7d838b,.5));const fill=new THREE.DirectionalLight(0xbcd2ee,.16);fill.position.set(W/2+1200,700,D/2+900);scene.add(fill);
- const sun=new THREE.DirectionalLight(0xfff3e2,.78);sun.position.set(W/2-1100,1900,D/2-700);sun.target.position.set(W/2,0,D/2);scene.add(sun);scene.add(sun.target);
+ const sun=new THREE.DirectionalLight(0xfff3e2,.78);sun.position.set(W/2-1100,1900,D/2-700);sun.target.position.set(W/2,0,D/2);window.SUN=sun;scene.add(sun);scene.add(sun.target);
  if(!coarse){renderer.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);const sc=sun.shadow.camera;sc.left=-2000;sc.right=2000;sc.top=2000;sc.bottom=-2000;sc.near=100;sc.far=3200;}
  // 動かない部品は材質ごとに1つにまとめて描く(描画の回数を減らす)。模様のある面だけは別に描く
  const STAT=new Map(),add=m=>{if(Array.isArray(m.material)||(m.material.map&&!m.material.userData.tri)){scene.add(m);return;}m.updateMatrix();let e=STAT.get(m.material);if(!e){e={geos:[],cast:false,recv:false};STAT.set(m.material,e);}
@@ -1727,6 +1727,19 @@ const ov=document.getElementById('ov'),card=document.getElementById('card');
 let selSlot=0,MENU=false,menuPanel=null,lastPanel=null;
 const SET_DEF={sens:1,fovFx:true,ui:1,keys:'first',mn:9,solo:false,glow:true,fin:true,vol:.7};
 let SET=Object.assign({},SET_DEF);
+// 画質(v39): auto=fpsを見て描画の解像度を自動で上下 / hi / mid / lo。RS=描画の解像度の倍率
+var RS=1,QA={acc:0,n:0,good:0,lastQ:null};
+const QLV={hi:{rs:1,sh:2048},mid:{rs:.8,sh:1024},lo:{rs:.62,sh:0}};
+function qApply(force){const q=SET.q||'auto',lv=QLV[q]||QLV.hi;if(q!=='auto')RS=lv.rs;
+ if(window.SUN&&renderer){const sh=q==='auto'?(RS<.7?1024:2048):lv.sh,on=sh>0&&!coarse;
+  if(window.SUN.castShadow!==on)window.SUN.castShadow=on;
+  if(on&&window.SUN.shadow.mapSize.x!==sh){window.SUN.shadow.mapSize.set(sh,sh);if(window.SUN.shadow.map){window.SUN.shadow.map.dispose();window.SUN.shadow.map=null;}}}
+ if(typeof resize==='function'&&renderer)resize();}
+function qTick(dt){// 試合中だけ測る。1.5秒ごとに平均fpsを見て、遅ければ0.1下げ、速い状態が続けば0.05上げる
+ if((SET.q||'auto')!=='auto'||!renderer||MENU||PAUSED||document.hidden||!running||dt<=0||dt>=.05)return;
+ QA.acc+=dt;QA.n++;if(QA.acc<1.5)return;const fps=QA.n/QA.acc;QA.acc=0;QA.n=0;
+ if(fps<50&&RS>.55){RS=Math.max(.55,Math.round((RS-.1)*100)/100);QA.good=0;qApply();}
+ else if(fps>=58&&RS<1){if(++QA.good>=3){RS=Math.min(1,Math.round((RS+.05)*100)/100);QA.good=0;qApply();}}else QA.good=0;}
 try{Object.assign(SET,JSON.parse(localStorage.getItem('rw_set')||'{}'));}catch(e){}
 function saveSet(){try{localStorage.setItem('rw_set',JSON.stringify(SET));}catch(e){}}
 setMatchMode({n:MODES[SET.mn]?SET.mn:9,solo:!!SET.solo});
@@ -1760,7 +1773,7 @@ function panelSet(){return'<div class="set"><label>音量</label><div class="sen
   '<label>視点の感度</label><div class="sens"><input type="range" min="0.4" max="2" step="0.1" value="'+SET.sens+'" data-sens><b>'+(+SET.sens).toFixed(1)+'</b></div>'+
   '<label>速さで視野を広げる</label>'+seg('fov',[[1,'する'],[0,'しない']],SET.fovFx?1:0)+
   (coarse?'':'<label>光のにじみ</label>'+seg('glow',[[1,'あり'],[0,'なし']],SET.glow===false?0:1)+'<label>画面の仕上げ</label>'+seg('fin',[[1,'あり'],[0,'なし']],SET.fin===false?0:1))+
-  '<label>試合中の文字</label>'+seg('ui',[[1,'標準'],[1.15,'大'],[1.3,'特大']],SET.ui)+
+  '<label>画質</label>'+seg('q',[['auto','自動'],['hi','高'],['mid','中'],['lo','低']],SET.q||'auto')+'<label>試合中の文字</label>'+seg('ui',[[1,'標準'],[1.15,'大'],[1.3,'特大']],SET.ui)+
   '<label>操作の一覧</label>'+seg('keys',[['first','最初の試合'],['always','毎試合'],['off','出さない']],SET.keys)+'</div>'+
   '<button class="sub" data-reset>初期値に戻す</button>';}
 function panelHelp(){const k=(a,t)=>'<div class="kb"><span>'+a.map(x=>'<kbd>'+x+'</kbd>').join('')+'</span>'+t+'</div>';
@@ -1799,7 +1812,7 @@ function bindSet(re){
  const vr=card.querySelector('[data-vol]');if(vr)vr.oninput=()=>{SET.vol=+vr.value;vr.nextSibling.textContent=Math.round(SET.vol*100);saveSet();auVol();};
  const sr=card.querySelector('[data-sens]');if(sr)sr.oninput=()=>{SET.sens=+sr.value;sr.nextSibling.textContent=SET.sens.toFixed(1);saveSet();};
  card.querySelectorAll('[data-fov]').forEach(b=>b.onclick=()=>{SET.fovFx=b.dataset.fov==='1';saveSet();re();});
- card.querySelectorAll('[data-ui]').forEach(b=>b.onclick=()=>{SET.ui=+b.dataset.ui;saveSet();re();});
+ card.querySelectorAll('[data-ui]').forEach(b=>b.onclick=()=>{SET.ui=+b.dataset.ui;saveSet();re();});card.querySelectorAll('[data-q]').forEach(b=>b.onclick=()=>{SET.q=b.dataset.q;RS=1;QA.good=0;saveSet();qApply();re();});
  card.querySelectorAll('[data-glow]').forEach(b=>b.onclick=()=>{SET.glow=b.dataset.glow==='1';saveSet();re();});
  card.querySelectorAll('[data-fin]').forEach(b=>b.onclick=()=>{SET.fin=b.dataset.fin==='1';saveSet();re();});
  card.querySelectorAll('[data-keys]').forEach(b=>b.onclick=()=>{SET.keys=b.dataset.keys;saveSet();re();});
@@ -1858,7 +1871,7 @@ function prewarm(){if(!scene||!renderer||!camera)return;const tmp=[];const far={
  setTimeout(()=>{for(const m of tmp){scene.remove(m);m.traverse(o=>{const i=VFXLOOP.indexOf(o);if(i>=0)VFXLOOP.splice(i,1);});}},1500);
  // エフェクト: 透明で1回ずつ出して、絵を送っておく
  VFXREADY.then(()=>{for(const id in VFXD){const m=vfx(id,camera.position.x,camera.position.y,camera.position.z,1);if(m)m.material.uniforms.uA.value=0;}});}
-if(ok3d)loadModels().then(()=>{buildScene();resize();prewarm();});
+if(ok3d)loadModels().then(()=>{buildScene();qApply();prewarm();});
 // 開発用: URLの末尾が #skillview のとき、技の見た目を街の外に並べて映す(試合には関わらない)
 {let SVon=false;const SV=()=>{if(ok3d&&!scene){setTimeout(SV,500);return;}if(SVon||!ok3d||location.hash!=='#skillview'&&location.hash!=='#fxview'&&location.hash!=='#motionview')return;SVon=true;setTimeout(()=>{try{
  const st=document.createElement('style');st.textContent='body>*:not(canvas){display:none!important}';document.head.appendChild(st);
@@ -1896,14 +1909,14 @@ let last=performance.now();
 let frameDt=1/60;
 // 確認用(#perf): 1フレームが50msを超えた回数と、いちばん長かった時間を隅に出す
 const PERF={n:0,max:0,ni:0,maxi:0,el:null,t0:0,l:[],pg:0,tx:0,lt:0};
-function perfShow(work,tag){if(location.hash!=='#perf')return;const now=performance.now();if(!PERF.el){PERF.el=document.createElement('div');PERF.el.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:#000a;padding:4px 6px;max-width:96vw';document.body.appendChild(PERF.el);PERF.t0=now;PERF.lt=now;}
+function perfShow(work,tag){if(location.hash!=='#perf')return;tag=(tag||'')+' rs'+RS;const now=performance.now();if(!PERF.el){PERF.el=document.createElement('div');PERF.el.style.cssText='position:fixed;right:8px;bottom:8px;z-index:99;font:12px monospace;color:#fff;background:#000a;padding:4px 6px;max-width:96vw';document.body.appendChild(PERF.el);PERF.t0=now;PERF.lt=now;}
  if(!PERF.wrapped&&FX.comp){PERF.wrapped=1;const c=FX.comp;const g=renderer.getContext();PERF.pass=[0,0,0];PERF.passMax=[0,0,0];c.passes.forEach((p,i)=>{const r0=p.render.bind(p);p.render=function(){if(!PERF.probe)return r0.apply(null,arguments);g.finish();const t=performance.now();r0.apply(null,arguments);g.finish();const d=performance.now()-t;PERF.pass[i]=Math.round(d);PERF.passMax[i]=Math.max(PERF.passMax[i],Math.round(d));};});}
  const iv=now-PERF.lt;PERF.lt=now;let pg=0,tx=0;if(renderer&&renderer.info){pg=(renderer.info.programs||[]).length;tx=renderer.info.memory.textures;}const dp=pg-PERF.pg,dt=tx-PERF.tx;PERF.pg=pg;PERF.tx=tx;
  const el=(now-PERF.t0)/1000;if(el>2&&(work>30||dp||dt)){if(work>30)PERF.n++;if(iv>60&&!document.hidden)PERF.ni++;PERF.l.push(Math.round(el)+'s:w'+Math.round(work)+'/i'+Math.round(iv)+(MENU?'m':'')+'['+tag+(dp?' P+'+dp:'')+(dt?' T+'+dt:'')+']');}
  if(el>2){PERF.max=Math.max(PERF.max,work);PERF.maxi=Math.max(PERF.maxi,iv);}
  if(!PERF.geo&&el>4&&scene){const M=new Map();scene.traverse(o=>{if(!o.isMesh||!o.geometry)return;const g=o.geometry,t=(g.index?g.index.count:g.attributes.position.count)/3;const k=(o.userData.gk||o.name||g.uuid.slice(0,4))+(o.castShadow?'s':'');const e=M.get(g)||{k,n:0,t};e.n++;M.set(g,e);});PERF.geo=[...M.values()].sort((a,b)=>b.n*b.t-a.n*a.t).slice(0,10).map(e=>e.k+':'+e.n+'x'+Math.round(e.t/100)/10+'k').join(' ');}
  PERF.el.textContent='処理30ms超 '+PERF.n+' / 間隔60ms超 '+PERF.ni+' / 最大 処理'+Math.round(PERF.max)+' 間隔'+Math.round(PERF.maxi)+'ms / '+Math.round(el)+'秒 P'+pg+' T'+tx+' C'+PERF.c+' K'+PERF.k+' '+(PERF.gpu||(PERF.gpu=(()=>{try{const g=renderer.getContext(),e=g.getExtension('WEBGL_debug_renderer_info');return (e?g.getParameter(e.UNMASKED_RENDERER_WEBGL):'?').slice(0,60)+(renderer.capabilities.isWebGL2?' GL2':' GL1')+' sh'+(renderer.shadowMap.enabled?1:0)+' aa'+(g.getContextAttributes().antialias?1:0);}catch(e){return 'err';}})()))+' dpr'+dpr+' '+innerWidth+'x'+innerHeight+' GPU[影+本描画,光,色]='+(PERF.pass||[]).join(',')+' 最大'+(PERF.passMax||[]).join(',')+' | '+(PERF.geo||'')+' | '+PERF.l.slice(-14).join(' ');}
-function loop(now){const _t0=performance.now();window.PERFTAG='';const dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt||1/60;
+function loop(now){const _t0=performance.now();window.PERFTAG='';qTick((now-last)/1000);const dt=Math.min(.05,(now-last)/1000);last=now;frameDt=dt||1/60;
  if(NET.on&&NET.inMatch&&S){netFrame(dt);}else if(PAUSED){}else if(S&&S.cd>0)S.cd-=dt;else if(running&&S){const n=!S.over&&teamDead()?3:1;for(let i=0;i<n;i++)update(dt);}
  if(PF)window.PERFTAG=(window.PERFTAG||'')+'u'+Math.round(performance.now()-_t0);for(const k in pressed)delete pressed[k];T.tap={};mouse.pl=mouse.pr=false;
  const _t1=performance.now();if(renderer&&PF){PERF.fc=(PERF.fc||0)+1;PERF.probe=PERF.fc%20===0;renderer.info.autoReset=false;renderer.info.reset();}render();if(renderer&&PF){PERF.c=renderer.info.render.calls;PERF.k=Math.round(renderer.info.render.triangles/1000);}const _t2=performance.now();if(!ok3d||scene)hud();if(PF)window.PERFTAG=(window.PERFTAG||'')+'r'+Math.round(_t2-_t1)+'h'+Math.round(performance.now()-_t2);if(PF)perfShow(performance.now()-_t0,window.PERFTAG);requestAnimationFrame(loop);}
