@@ -523,7 +523,7 @@ function drawBook() {
   $('bkList').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.k === k));
   if (k === 'ULT') {
     const u = ultOf(opt.els);
-    h = `<h3><span class="si" style="--sc:var(--bolt)">${icon('UL')}</span>${u.name}</h3><p>選んだ3つの属性の組み合わせで決まる(どの枠に入れても同じ)。ゲージが満ちたら <kbd>Q</kbd>。${u.beast ? `ドラゴンに変身する(${C.BEAST_T}秒)。体が大きく、足が速く、打たれ強くなる。攻撃は炎の息、特殊は咆哮、移動は獣跳びに変わる。` : '組み合わせ技が3つ、強化されて続けて出る。'}</p>`
+    h = `<h3><span class="si" style="--sc:var(--bolt)">${icon('UL')}</span>${u.name}</h3><p>選んだ属性の組み合わせで決まる(どの枠に入れても、2属性ならどちらが多くても同じ)。ゲージが満ちたら <kbd>Q</kbd>。${u.beast ? `ドラゴンに変身する(${C.BEAST_T}秒)。体が大きく、足が速く、打たれ強くなる。攻撃は炎の息、特殊は咆哮、移動は獣跳びに変わる。` : '組み合わせ技が3つ、強化されて続けて出る。'}</p>`
       + `<div class="bcs">${u.keys.map((q) => `<span class="bc"><span class="si" style="background:${hex(SPELL_COL[q])}">${icon(q)}</span>${SPELLS[q].name}</span>`).join('')}</div>`;
   } else {
     const combo = k[0] === k[0].toUpperCase();

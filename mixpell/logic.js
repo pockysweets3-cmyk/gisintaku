@@ -164,6 +164,10 @@ const ULT_KAN = ['', '炎', '氷', '雷', '岩', '嵐', '重', '闇', '森', '�
 export function ultOf(els) {
   const t = els.slice(0, 3).sort((x, y) => x - y);
   if (t[0] === 9 && t[2] === 9) return { els: t, keys: [], hitEls: t, name: '竜化', beast: true }; // 獣を3つそろえた時だけ: ドラゴンに変身する
+  if (t[0] !== t[2] && (t[0] === t[1] || t[1] === t[2])) { // 2属性(第26版): どちらが多くても、どの枠に入れても同じ。それぞれの属性の大技 → 2つを合わせた技
+    const p = t[0], q = t[2];
+    return { els: [p, q, p], keys: [spellKey(p, p), spellKey(q, q), spellKey(p, q)], hitEls: [p, q, p], name: '極・' + ULT_KAN[p] + ULT_KAN[q] };
+  }
   return { els: t, keys: [spellKey(t[0], t[1]), spellKey(t[1], t[2]), spellKey(t[0], t[2])], hitEls: [t[0], t[1], t[2]], name: '極・' + t.map((i) => ULT_KAN[i]).join('') };
 }
 
