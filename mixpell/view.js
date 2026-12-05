@@ -390,6 +390,78 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     shape(m, dur, (k) => { m.scale.setScalar(r * (0.4 + 0.6 * easeOut(k))); m.material.opacity = 1 - k * k; });
   }
   const starGeo = new THREE.PlaneGeometry(1, 0.16);
+  // ---- 第25版: 切り裂く演出と、属性ごとの「当たりの形」 ----
+  const crescentGeo = (() => { // 平らな三日月(前は +x、左右に ±0.95 rad)。真ん中が太く、両端がとがる
+    const N = 24, pos = [], idx = [];
+    for (let i = 0; i <= N; i++) { const t = i / N * 2 - 1, th = t * 0.95, ri = 1 - 0.3 * (1 - t * t); pos.push(Math.cos(th), 0, Math.sin(th), Math.cos(th) * ri, 0, Math.sin(th) * ri); }
+    for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
+  })();
+  const lineGeo = new THREE.PlaneGeometry(1, 1); lineGeo.translate(0.5, 0, 0); // x 方向に 0〜1 の帯
+  // 斬撃: 術者の前に、三日月の刃が一瞬で振りぬかれる(白い芯 + 色のふち)。roll で傾ける
+  function slashArc(x, y, z, ang, range, hex, roll = 0, dur = 0.2) {
+    for (let k = 0; k < 2; k++) {
+      const m = new THREE.Mesh(crescentGeo, basic(k ? hex : 0xffffff, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.renderOrder = 7;
+      m.position.set(x, y + Y0, z); m.rotation.order = 'YXZ'; m.rotation.y = -ang; m.rotation.x = roll;
+      shape(m, dur * (k ? 1.4 : 1), (q) => { const sc = range * (0.55 + 0.5 * easeOut(Math.min(1, q * 2.2))) * (k ? 1.08 : 1); m.scale.set(sc, 1, sc); m.rotation.y = -ang + (1 - easeOut(Math.min(1, q * 3))) * 0.9 * (roll < 0 ? -1 : 1); m.material.opacity = (k ? 0.55 : 1) * (1 - q) * (1 - q); });
+    }
+    for (let i = 0; i < 8; i++) { const a = ang + (Math.random() - 0.5) * 1.7, c = Math.cos(a), sn = Math.sin(a); streaks.add(x + c * range * 0.9, y + R(0.3), z + sn * range * 0.9, c * 9, R(2), sn * 9, 0.14 + Math.random() * 0.1, 0.06, i % 2 ? hex : 0xffffff, 0, 2, 0.1); }
+  }
+  // 空間を走る細い線(次元斬): 立てた帯と寝かせた帯を重ねて、どの向きからも見える
+  function cutLine(x, y, z, ang, len, hex, dur, w0 = 0.05, w1 = 0.9, hold = 0.5) {
+    for (let k = 0; k < 2; k++) {
+      const m = new THREE.Mesh(lineGeo, basic(hex, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.renderOrder = 8;
+      m.position.set(x, y + Y0, z); m.rotation.order = 'YXZ'; m.rotation.y = -ang; m.rotation.x = k ? Math.PI / 2 : 0;
+      shape(m, dur, (q) => { const grow = easeOut(Math.min(1, q / 0.12)), cut = q > hold ? (q - hold) / (1 - hold) : 0, w = cut ? w1 * (1 - cut) * (1 - cut) + w0 : w0; m.scale.set(len * grow, w * (k ? 1 : 2.2), 1); m.material.opacity = cut ? 1 - cut * cut : 0.85; });
+    }
+  }
+  // 属性ごとの「当たりの形」。色だけでなく、形と動きで見分けがつくようにする
+  function elSig(el, x, y, z, k = 1) {
+    const C = ELCOL[el]; if (!C) return;
+    const spike = (mat, dx, dy, dz, len, w, dur) => { const m = new THREE.Mesh(octa, mat); m.position.set(x + dx * len * 0.5, y + Y0 + dy * len * 0.5, z + dz * len * 0.5); m.lookAt(x + dx * 9, y + Y0 + dy * 9, z + dz * 9); shape(m, dur, (q) => { const g = q < 0.15 ? q / 0.15 : q > 0.7 ? Math.max(0.001, 1 - (q - 0.7) / 0.3) : 1; m.scale.set(w * g, w * g, len * g); }); };
+    switch (el) {
+      case 1: // 火: 炎の舌が立ちのぼり、火の粉が舞い上がる
+        for (let i = 0; i < 9 * k; i++) glow.add(x + R(0.7), y - 0.6 + Math.random() * 0.4, z + R(0.7), R(1.2), 4 + Math.random() * 5, R(1.2), 0.45 + Math.random() * 0.3, 1.1 * k, 0.1, i % 3 ? 0xff7a2a : 0xffd27a, -3, 1.5);
+        for (let i = 0; i < 8 * k; i++) streaks.add(x + R(0.5), y, z + R(0.5), R(3), 5 + Math.random() * 6, R(3), 0.5 + Math.random() * 0.4, 0.05, 0xffb04a, -2, 1.5);
+        break;
+      case 2: // 氷: 氷のとげが放射状に突き出て残り、砕ける
+        for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + Math.random() * 0.5, e = 0.15 + Math.random() * 0.7; spike(iceMat, Math.cos(a) * Math.cos(e), Math.sin(e), Math.sin(a) * Math.cos(e), (1.3 + Math.random() * 0.9) * k, 0.16 * k, 0.55 + Math.random() * 0.2); }
+        shockRing(x, z, 2 * k, 0xbfeaff, 0.3, y - 1);
+        break;
+      case 3: // 雷: 空から折れ線の稲妻が落ち、地面を走る
+        for (let i = 0; i < 4; i++) { let px = x + R(0.8), pz = z + R(0.8), py = y + 6; for (let j = 0; j < 7; j++) { const nx = px + R(0.9), nz = pz + R(0.9), ny = py - 1; streaks.add(px, py, pz, (nx - px) * 30, (ny - py) * 30, (nz - pz) * 30, 0.1 + i * 0.03, 0.09, j % 2 ? 0xffe86a : 0xffffff, 0, 30, 0.035); px = nx; pz = nz; py = ny; } }
+        for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; streaks.add(x, y - 1, z, Math.cos(a) * 14, 0.5, Math.sin(a) * 14, 0.18, 0.06, 0xffe86a, 0, 5); }
+        flashBall(x, y, z, 1.4 * k, 0xfff7c0, 0.08);
+        break;
+      case 4: // 土: 岩のかけらが飛び散り、土ぼこりが低く広がる
+        rockBurst(x, z, Math.round(4 * k), boulderMat, 0.28); burstSmoke(x, y - 1, z, 7, 3.5, 0xc9a67a, 0.9 * k, 0.8); shockRing(x, z, 2.2 * k, 0xcaa67a, 0.3);
+        break;
+      case 5: // 風: つむじ風。筋が渦を巻いて立ちのぼる
+        for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283, r = 0.9 * k; streaks.add(x + Math.cos(a) * r, y - 0.9 + i * 0.12, z + Math.sin(a) * r, -Math.sin(a) * 11, 2.5, Math.cos(a) * 11, 0.3, 0.05, i % 2 ? 0xc6f7dc : 0xffffff, -1, 2.5, 0.12); }
+        break;
+      case 6: // 重力: まわりの光が中心へ吸いこまれ、黒い玉が一瞬できる
+        for (let i = 0; i < 18; i++) { const a = Math.random() * 6.283, e = R(1.2), r = 2.6 * k, c = Math.cos(e); glow.add(x + Math.cos(a) * c * r, y + Math.sin(e) * r, z + Math.sin(a) * c * r, -Math.cos(a) * c * r * 4, -Math.sin(e) * r * 4, -Math.sin(a) * c * r * 4, 0.24, 0.5, 0.05, i % 2 ? 0xa99bff : 0xffffff, 0, 0); }
+        { const m = new THREE.Mesh(sph, voidMat); m.position.set(x, y + Y0, z); shape(m, 0.3, (q) => m.scale.setScalar(Math.max(0.001, 0.75 * k * Math.sin(q * Math.PI)))); }
+        break;
+      case 7: // 闇: 黒い煙がにじみ、紫の光が下へ垂れる
+        burstSmoke(x, y, z, 9, 2.2, 0x1e1828, 1.0 * k, 1.0);
+        for (let i = 0; i < 10; i++) glow.add(x + R(0.9), y + R(0.6), z + R(0.9), R(0.6), -1.5 - Math.random() * 2, R(0.6), 0.6, 0.5, 0.05, 0xb04ad0, 2, 1);
+        break;
+      case 8: // 草: 葉がひらひら舞い、つるが伸びる
+        for (let i = 0; i < 12; i++) glow.add(x + R(0.6), y + R(0.5), z + R(0.6), R(4), 1 + Math.random() * 3, R(4), 0.8 + Math.random() * 0.4, 0.35, 0.3, i % 3 ? 0x8fd85a : 0xe8ffc0, 3, 3);
+        for (let i = 0; i < 4; i++) { const a = Math.random() * 6.283; spike(leafMat, Math.cos(a) * 0.5, 0.86, Math.sin(a) * 0.5, 1.2 * k, 0.07, 0.5); }
+        break;
+      case 9: // 獣: 3本の爪あと
+        for (let j = -1; j <= 1; j++) for (let i = 0; i < 6; i++) streaks.add(x + j * 0.32 - 0.4, y + 0.7 - i * 0.22, z + j * 0.12, 3, -9, 0, 0.16, 0.08, i % 2 ? 0xff6a4a : 0xffd0c0, 0, 3, 0.09);
+        break;
+      case 10: { // 刃: 細い白線が交差して走る
+        const a = Math.random() * 3.14; cutLine(x - Math.cos(a) * 1.6 * k, y, z - Math.sin(a) * 1.6 * k, a, 3.2 * k, 0xffffff, 0.2, 0.03, 0.12, 0.3); cutLine(x - Math.cos(a + 1.3) * 1.3 * k, y + 0.2, z - Math.sin(a + 1.3) * 1.3 * k, a + 1.3, 2.6 * k, 0xd3dde8, 0.24, 0.03, 0.1, 0.3);
+        break;
+      }
+      default: break;
+    }
+  }
+  const sigEl = (key) => (key ? ELI[key[0] === 'a' || key[0] === 'm' || key[0] === 's' ? key[1] : key[0]] || 0 : 0);
   function hitMark(x, y, z, size, hex) {
     const g = new THREE.Group(); g.position.set(x, y + Y0, z); g.quaternion.copy(camera.quaternion); g.renderOrder = 20;
     for (let i = 0; i < 3; i++) {
@@ -528,6 +600,10 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       for (let i = -1; i <= 1; i++) { const a = new THREE.Mesh(octa, i ? leafDark : trunkMat); a.position.set(i * 0.8, -0.75, -Math.abs(i) * 0.5); a.scale.set(0.3, 1.0, 0.3); a.rotation.x = 0.5; g.add(a); }
     } else if (p.spell === 'aE') { // 岩弾
       const a = new THREE.Mesh(ico, boulderMat); a.scale.set(0.75, 0.62, 0.7); a.castShadow = true; g.add(a);
+    } else if (p.spell.length === 2 && p.spell[1] === 'S' && p.spell !== 'SS') { // ○断ち: 属性の色をまとった大きな三日月の刃
+      const hex = SPELL_COL[p.spell];
+      for (let k = 0; k < 2; k++) { const a = new THREE.Mesh(crescentGeo, basic(k ? hex : 0xffffff, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); a.rotation.y = -Math.PI / 2; a.rotation.z = k ? 0.18 : -0.18; a.scale.setScalar(k ? 3.0 : 2.6); a.position.z = -1.6; g.add(a); }
+      const h = new THREE.Sprite(spriteMat()); h.material.color.setHex(hex); h.scale.setScalar(5); g.add(h);
     } else if (p.spell === 'aW') { // 風刃: 薄い三日月
       const a = new THREE.Mesh(bladeGeo, bladeMat); g.add(a);
       const h = new THREE.Sprite(spriteMat()); h.material.color.setHex(0xb8f5d0); h.scale.setScalar(2.6); g.add(h);
@@ -1147,7 +1223,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
         break;
       }
       case 'buff': { // 特殊(自己強化): 属性の色の輪が足もとから立ちのぼる
-        const hex = BUFFC[ev.el], st = circStyle(ev.spell);
+        const hex = BUFFC[ev.el], st = circStyle(ev.spell); elSig(ev.el, ev.x, (ev.y || 0) + 1.1, ev.z, 1.5);
         flashCircle(ev.x, ev.z, 2.2, hex, 0.7, st, 0.08, null, 0.6); shockRing(ev.x, ev.z, 2.6, hex, 0.35); shockRing(ev.x, ev.z, 1.6, 0xffffff, 0.25, 1.2); flashLight(ev.x, ev.z, 8, hex, 0.4, 1);
         for (let i = 0; i < 18; i++) { const a = i / 18 * 6.283; streaks.add(ev.x + Math.cos(a) * 1.1, 0.1, ev.z + Math.sin(a) * 1.1, Math.cos(a), 5 + Math.random() * 5, Math.sin(a), 0.45, 0.08, i % 2 ? hex : 0xffffff, -2, 1.2); }
         m.release = 1; telegraphs.delete(ev.id);
@@ -1187,14 +1263,10 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       }
       case 'beam': { const key = ev.from ? 'LP' : ev.spell; bolt(ev.pts, isU(ev) ? 0.42 : key === 'aL' ? 0.24 : 0.3, BOLTC[key] || 0x8f6bff, isU(ev) ? 6 : key === 'aL' ? 1 : 3, isU(ev) ? 1.7 : 1); if (isU(ev)) { const q = ev.pts[ev.pts.length - 1]; if (ev.id === meId) pulse(0, 0.012); shockAt(q[0], 1.2, q[1], 0.03); } break; }
       case 'cone': {
-        if (ev.spell === 'aS' || ev.spell === 'SS') { // 切り裂く: 煙ではなく、弧を描く白い閃き
-          const claw = ev.spell === 'zC', hex = claw ? 0xff7a5a : 0xf2f6fa, arcs = claw ? 3 : ev.spell === 'SS' ? 2 : 1, yb = (ev.y || 0) + 1.15;
-          for (let k = 0; k < arcs; k++) for (let i = 0; i < 22; i++) {
-            const u = i / 21 - 0.5, a = ev.ang + u * 2 * ev.half * (k % 2 ? -1 : 1), rr = ev.range * (0.62 + 0.3 * Math.cos(u * 2.2)) - k * 0.5, cx = Math.cos(a), cz = Math.sin(a);
-            streaks.add(ev.x + cx * rr, yb + (claw ? (k - 1) * 0.45 : arcs > 1 ? (k ? u : -u) * 1.6 : u * 0.5), ev.z + cz * rr, cx * 5 - cz * 9 * Math.sign(u || 1), R(0.6), cz * 5 + cx * 9 * Math.sign(u || 1), 0.16 + Math.random() * 0.1, 0.13, hex, 0, 1.6);
-            if (i % 3 === 0) glow.add(ev.x + cx * rr, yb, ev.z + cz * rr, cx * 6, R(1.5), cz * 6, 0.2, 0.5, 0.08, 0xffffff, 0, 3);
-          }
-          flashLight(ev.x + Math.cos(ev.ang) * 2, ev.z + Math.sin(ev.ang) * 2, 7, hex, 0.18, 0.5);
+        if (ev.spell === 'aS') { // 斬撃: 術者の目の前を、三日月の刃が横に振りぬかれる
+          slashArc(ev.x, (ev.y || 0) + 1.15, ev.z, ev.ang, ev.range, 0xd3dde8, (ev.pow ? 0.5 : 0.22) * (Math.random() < 0.5 ? -1 : 1));
+          if (ev.pow) slashArc(ev.x, (ev.y || 0) + 1.3, ev.z, ev.ang, ev.range * 1.05, 0xffffff, -0.45, 0.26);
+          flashLight(ev.x + Math.cos(ev.ang) * 2.5, ev.z + Math.sin(ev.ang) * 2.5, 7, 0xe6eef6, 0.16, 0.5);
           break;
         }
         const n = 46;
@@ -1316,6 +1388,25 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       case 'shove': shockRing(ev.x, ev.z, 1.6, 0xffffff, 0.2, 0.8); break;
       case 'thud': hitMark(ev.x, 1.0, ev.z, 1.3, 0xffe2a0); burstSmoke(ev.x, 0.6, ev.z, 5, 3, 0xcbb89a, 0.9, 0.8); break;
       case 'slam': hitMark(ev.x, 1.3, ev.z, 2.0, 0xffffff); burstSmoke(ev.x, 1.0, ev.z, 7, 4, 0xcbb89a, 1.1, 0.9); break;
+      case 'rend': { // 次元斬: 一瞬暗くなり、細い線が空間を走る → 少しおいて、線が開いて断つ
+        const cx = Math.cos(ev.ang), cz = Math.sin(ev.ang), y = (ev.y || 0) + 1.2, dur = ev.delay + 0.35, hold = ev.delay / dur;
+        cutLine(ev.x, y, ev.z, ev.ang, ev.len, 0xffffff, dur, 0.06, 1.6, hold);
+        for (let i = 0; i < 9; i++) { const u = 3 + Math.random() * (ev.len - 6), off = R(4.5), a = ev.ang + R(1.4), l = 5 + Math.random() * 7; cutLine(ev.x + cx * u - cz * off - Math.cos(a) * l / 2, y + R(1.2) + 0.4, ev.z + cz * u + cx * off - Math.sin(a) * l / 2, a, l, i % 3 ? 0xffffff : 0xd3dde8, dur * (0.75 + Math.random() * 0.25), 0.03, 0.35, hold); }
+        flashLight(ev.x + cx * 6, ev.z + cz * 6, 16, 0xe6eef6, ev.delay, 0.7);
+        if (ev.id === meId) { special(10, ev.x + cx * 8, ev.z + cz * 8, 1.2, 0xffffff); pulse(0, 0.014); }
+        break;
+      }
+      case 'rendCut': { // 断つ瞬間: 線に沿って火花と土ぼこり、画面が白くはじける
+        const cx = Math.cos(ev.ang), cz = Math.sin(ev.ang), y = (ev.y || 0) + 1.2;
+        for (let i = 0; i < 40; i++) { const u = Math.random() * ev.len, sd = Math.random() < 0.5 ? -1 : 1; streaks.add(ev.x + cx * u, y + R(1), ev.z + cz * u, -cz * sd * (6 + Math.random() * 10), R(4) + 1, cx * sd * (6 + Math.random() * 10), 0.2 + Math.random() * 0.2, 0.07, i % 3 ? 0xffffff : 0xd3dde8, 6, 2); }
+        for (let u = 2; u < ev.len; u += 4) burstSmoke(ev.x + cx * u, 0.2, ev.z + cz * u, 2, 2, 0xe9dcc4, 0.7, 0.6);
+        pulseAt(ev.x + cx * 6, ev.z + cz * 6, 0.22, 0.012); shockAt(ev.x + cx * 5, 1.2, ev.z + cz * 5, 0.05);
+        break;
+      }
+      case 'freeze': { // 凍結: 氷のとげに包まれる
+        elSig(2, ev.x, (ev.y || 0) + 1.0, ev.z, 1.5); flashBall(ev.x, (ev.y || 0) + 1.1, ev.z, 1.6, 0xbfeaff, 0.2); shockRing(ev.x, ev.z, 2.4, 0xffffff, 0.3);
+        break;
+      }
       case 'beast': {
         const c = 0xe0553f; shockRing(ev.x, ev.z, ev.on ? 6 : 2.5, c, 0.45); flashBall(ev.x, 1.4, ev.z, ev.on ? 2.6 : 1.2, ev.on ? 0xffb09a : 0xffffff, 0.2);
         if (ev.on) { burstSmoke(ev.x, 1, ev.z, 14, 5, 0x5a1a14, 1.2, 0.9); flashLight(ev.x, ev.z, 14, c, 0.8, 1.2); for (let i = 0; i < 26; i++) streaks.add(ev.x + R(0.8), 0.2, ev.z + R(0.8), R(5), 5 + Math.random() * 9, R(5), 0.4 + Math.random() * 0.3, 0.1, i % 2 ? c : 0xffd34a, -4, 1.2); }
@@ -1346,7 +1437,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       }
       case 'hit': {
         const by = s.ents[ev.by], hex = SPELL_COL[ev.spell];
-        hitMark(ev.x, 1.25, ev.z, (1.2 + ev.tier * 0.5) * (isU(ev) ? 1.5 : 1), hex); if (ev.tier >= 2) pulseAt(ev.x, ev.z, isU(ev) && (ev.by === meId || ev.id === meId) ? 0.12 : 0, 0.006);
+        hitMark(ev.x, 1.25, ev.z, (1.2 + ev.tier * 0.5) * (isU(ev) ? 1.5 : 1), hex); elSig(sigEl(ev.spell), ev.x, (ev.y || 0) + 1.25, ev.z, 0.85 + ev.tier * 0.2); if (ev.tier >= 2) pulseAt(ev.x, ev.z, isU(ev) && (ev.by === meId || ev.id === meId) ? 0.12 : 0, 0.006);
         if (isU(ev)) { shockRing(ev.x, ev.z, 3.2, hex, 0.3, 1.1); shockAt(ev.x, 1.2, ev.z, 0.025); }
         for (let i = 0; i < (4 + ev.tier * 4) * (isU(ev) ? 2 : 1); i++) streaks.add(ev.x, 1.25, ev.z, R(10), R(7) + 2, R(10), 0.16 + Math.random() * 0.18, 0.07, i % 2 ? hex : 0xffffff, 12, 2);
         m.shake = 0.5 + ev.tier * 0.25; m.flash = 1; m.sy = 0.78;
@@ -1356,7 +1447,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       case 'evade': { for (let i = 0; i < 6; i++) glow.add(ev.x + R(0.5), 1 + R(0.6), ev.z + R(0.5), R(2), R(2), R(2), 0.3, 0.6, 0.1, 0xffffff, 0, 2); break; }
       case 'dodge': { // 移動スキル: 属性ごとの出だし
         const hex = SPELL_COL[ev.key] || 0xe9dcc4;
-        burstSmoke(ev.x, 0.1, ev.z, 5, 2.5, 0xe9dcc4, 0.6, 0.5); flashCircle(ev.x, ev.z, 1.6, hex, 0.3);
+        burstSmoke(ev.x, 0.1, ev.z, 5, 2.5, 0xe9dcc4, 0.6, 0.5); flashCircle(ev.x, ev.z, 1.6, hex, 0.3); elSig(sigEl(ev.key), ev.x, (ev.y || 0) + 0.9, ev.z, 0.8);
         if (ev.key === 'mW') for (let i = 0; i < 10; i++) smoke.add(ev.x + R(0.5), 0.4 + Math.random() * 1.4, ev.z + R(0.5), -ev.dx * (6 + Math.random() * 8), 0.5, -ev.dz * (6 + Math.random() * 8), 0.5, 0.5, 1.6, 0xe9f6ee, -0.5, 2);
         else if (ev.key === 'mI') for (let i = 0; i < 10; i++) glow.add(ev.x + ev.dx * i * 0.5 + R(0.4), 0.2, ev.z + ev.dz * i * 0.5 + R(0.4), R(1), 1 + Math.random() * 2, R(1), 0.5, 0.4, 0.05, i % 2 ? 0x9fe8ff : 0xffffff, 4, 1);
         else if (ev.key === 'mE') rockBurst(ev.x, ev.z, 3, sandMat, 0.25);

@@ -72,7 +72,7 @@ export const SPELLS = {
   zR: { key: 'zR', name: '咆哮', cost: 0, windup: 0.25, recover: 0.30, kind: 'nova', r: 7, dmg: 9, kb: 13, stun: 0.5, cd: 4, tier: 2 },
   // 獣・刃を含む組み合わせ技(必殺技の中で出る)
   BB: { key: 'BB', name: '獣王の群れ', cost: 30, windup: 0.4, recover: 0.3, kind: 'summon', prop: 'ogre', dist: 2.6, dmg: 15, kb: 13, sdmg: 40, tier: 2 },
-  SS: { key: 'SS', name: '十文字斬り', cost: 26, windup: 0.3, recover: 0.3, kind: 'cone', range: 8.5, half: 1.25, dmg: 26, kb: 10, tier: 2, sdmg: 70 },
+  SS: { key: 'SS', name: '次元斬', cost: 26, windup: 0.3, recover: 0.3, kind: 'rend', len: 30, w: 2.4, delay: 0.5, dmg: 28, kb: 6, stun: 0.3, tier: 2, sdmg: 400 }, // 空間ごと切り裂く: 一瞬おいて、線の上の相手・壁・物をまとめて断つ(壁の向こうにも届く)
   BS: { key: 'BS', name: '牙の群れ', cost: 28, windup: 0.3, recover: 0.3, kind: 'summon', prop: 'imp', n: 3, dist: 2.0, dmg: 5, kb: 3, el: 10, tier: 1 },
   // 組み合わせ技: 2つの属性の組み合わせ(同じ属性2つは固有の技)。第14版からは必殺技の中でだけ出る
   FF: { key: 'FF', els: [1, 1], name: '大火球', cost: 30, windup: 0.42, recover: 0.30, kind: 'proj', speed: 21, r: 0.9, dmg: 28, aoe: 4.4, aoeDmg: 20, kb: 12, life: 2.4, tier: 2, sdmg: 40, aoeSdmg: 30 },
@@ -214,7 +214,7 @@ export function createMatch(opt = {}) {
     roundsToWin: opt.roundsToWin ?? 2,
     time: 0, round: 0, phase: 'countdown', phaseT: C.COUNTDOWN, fightT: 0,
     arenaR: C.ARENA_R, safeR: C.ARENA_R + 4, safeT: 0,
-    ents: [], projs: [], meteors: [], props: [], blocks: [], zones: [], terr: [], staffs: [], items: [],
+    ents: [], projs: [], meteors: [], rends: [], props: [], blocks: [], zones: [], terr: [], staffs: [], items: [],
     events: [], nextId: 1,
     roundWinner: -1, matchWinner: -1,
     stats: { rounds: [], spells: {}, levelsBroken: 0, throws: 0 },
@@ -394,7 +394,7 @@ function startRound(s) {
   s.round++;
   s.phase = 'countdown'; s.phaseT = C.COUNTDOWN; s.fightT = 0;
   s.arenaR = C.ARENA_R; s.safeR = C.ARENA_R + 4; s.safeT = 0;
-  s.projs.length = 0; s.meteors.length = 0;
+  s.projs.length = 0; s.meteors.length = 0; s.rends.length = 0;
   s.roundWinner = -1;
   buildStage(s);
   const rot = Math.floor(rnd(s) * 4) * Math.PI / 2;
@@ -544,6 +544,7 @@ function hurt(s, tg, by, dmg, dirx, dirz, kb, spell, opt) {
   tg.kx += dirx / l * kb * scale; tg.kz += dirz / l * kb * scale;
   if (by >= 0) { tg.lastHitBy = by; tg.lastHitT = s.time; tg.lastSpell = spell; }
   tg.hitFlash = 0.18;
+  if (opt && opt.slow && spell === 'aI' && tg.slowT > 0.3 && s.time - (tg.frzAt || -9) > 4) { tg.frzAt = s.time; tg.stunT = Math.max(tg.stunT, 0.6); s.events.push({ t: 'freeze', id: tg.id, x: tg.x, z: tg.z, y: tg.y }); } // 氷槍: 足が鈍っている相手にもう一度当てると、一瞬凍りつく(4秒に1回まで)
   if (opt && opt.slow) tg.slowT = Math.max(tg.slowT, opt.slow);
   if (opt && opt.stun) tg.stunT = Math.max(tg.stunT, opt.stun);
   if (opt && opt.burn) { tg.burnT = Math.max(tg.burnT, opt.burn); tg.burnBy = by; tg.burnKey = spell; }
@@ -639,6 +640,10 @@ function fire(s, e) {
     }
   } else if (sp.kind === 'beam') {
     fireBeam(s, e, sp, cx, cz, m);
+  } else if (sp.kind === 'rend') {
+    e.rendN = (e.rendN || 0) + 1; const ang = a + [0, 0.42, -0.42][(e.rendN - 1) % 3]; // 続けて出すと、角度を変えて重ねる
+    const rd = { id: s.nextId++, owner: e.id, spell: sp.key, pow: !!sp.pow, x: e.x, z: e.z, y: e.y, ang, len: sp.len, w: sp.w, t: sp.delay };
+    s.rends.push(rd); s.events.push({ t: 'rend', rid: rd.id, id: e.id, x: rd.x, z: rd.z, y: rd.y, ang, len: rd.len, w: rd.w, delay: rd.t, spell: sp.key, pow: rd.pow });
   } else if (sp.kind === 'cone') {
     fireCone(s, e, sp, a, cx, cz);
   } else if (sp.kind === 'meteor') {
@@ -1311,6 +1316,7 @@ export function step(s, inputs) {
     updateEnt(s, e, inp);
   }
   updateProjs(s);
+  updateRends(s);
   updateMeteors(s);
   if (s.phase === 'fight') updateItems(s);
   updateZones(s);
@@ -1559,6 +1565,20 @@ function explodeAt(s, x, z, sp, by, skipId, skipBlock, y) {
   aoe(s, x, z, sp.aoe, sp.aoeDmg ?? sp.dmg, (sp.kind === 'proj' ? 0.8 : 1) * sp.kb, by, sp.key, skipId, sp.aoeSdmg ?? sp.sdmg, skipBlock, sp.aoeFx ? sp : null, y);
 }
 
+// 次元斬: 予告の線が出てから少しおいて、線の上(幅 w)にあるものをまとめて断つ。壁の向こうにも届く
+function updateRends(s) {
+  for (const r of s.rends) {
+    r.t -= C.DT; if (r.t > 0) continue;
+    r.dead = true;
+    const sp = defOf(r.spell, r.pow), cx = Math.cos(r.ang), cz = Math.sin(r.ang), hits = [];
+    const along = (x, z) => { const dx = x - r.x, dz = z - r.z, u = dx * cx + dz * cz; return u < 0.5 || u > r.len ? -1 : Math.abs(-dx * cz + dz * cx); };
+    for (const e of s.ents) { if (!e.alive || e.id === r.owner) continue; const d = along(e.x, e.z); if (d >= 0 && d < r.w + 0.5 && hurt(s, e, r.owner, sp.dmg, -cz * (Math.sign(-(e.x - r.x) * cz + (e.z - r.z) * cx) || 1), cx * (Math.sign(-(e.x - r.x) * cz + (e.z - r.z) * cx) || 1), sp.kb, r.spell, sp)) hits.push(e.id); }
+    for (const p of s.props) { if (p.dead) continue; const d = along(p.x, p.z); if (d >= 0 && d < r.w * 0.6 + p.r && p.owner !== r.owner) { p.hp -= 200; p.lastBy = r.owner; } }
+    for (const b of s.blocks) { if (b.dead) continue; const d = along(b.x, b.z); if (d >= 0 && d < r.w * 0.5 + Math.min(b.hw, b.hd)) hitBlock(s, b, sp.sdmg, b.x, b.z); }
+    s.events.push({ t: 'rendCut', rid: r.id, id: r.owner, x: r.x, z: r.z, y: r.y, ang: r.ang, len: r.len, w: r.w, ids: hits, spell: r.spell });
+  }
+  if (s.rends.some((r) => r.dead)) s.rends = s.rends.filter((r) => !r.dead);
+}
 function updateProjs(s) {
   for (let i = s.projs.length - 1; i >= 0; i--) {
     const p = s.projs[i], sp = defOf(p.spell, p.pow);

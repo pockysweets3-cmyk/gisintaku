@@ -483,7 +483,8 @@ Object.assign(DESC, { // 第21版: 属性ごとの違いをはっきりさせた
   mB: '飛びかかり、着地でまわりにかみつく。', mS: '一瞬で駆け抜け、通り道の相手を斬る。',
   sB: '大きな魔物を1体出す。体力が多く、近づいた相手を重い一撃で殴る。14秒たつか倒されると消え、待ち時間は消えてから。', sS: '刃を構える。その間は自分の技の威力が1.2倍になり、当てた相手に裂傷(じわじわ減る)。',
   zC: '竜化の間の攻撃。炎の息を前へ吐く。遠くまで届き、当てた相手が燃える。', zR: '竜化の間の特殊。咆哮でまわりの相手を吹き飛ばし、しびれさせる。',
-  BB: '大きな魔物を呼び出す。', SS: '目の前を十文字に大きく切り裂く。', BS: '裂傷を負わせる使い魔を3体出す。',
+  aI: '速い氷の槍。当たった相手の足を長く鈍らせる。鈍っている相手にもう一度当てると、一瞬凍りつく。',
+  BB: '大きな魔物を呼び出す。', SS: '空間ごと切り裂く。細い線が30m先まで走り、一瞬おいて、線の上の相手・壁・物をまとめて断つ。壁の向こうにも届く。', BS: '裂傷を負わせる使い魔を3体出す。',
 });
 for (const c of 'FILEWGDP') { DESC[c + 'B'] = `${ELN[c]}の力を帯びた使い魔を3体出す。かみつくと${ELN[c]}の効果が乗る。`; DESC[c + 'S'] = `${ELN[c]}をまとった大きな斬撃を飛ばす。人も物も貫いて進む。`; }
 function statsOf(k) {
@@ -699,7 +700,7 @@ function drawHud(s, dt) {
   }
   vig = Math.max(0, vig - dt * 2.2); $('vig').style.opacity = vig * (opt.lessFlash ? 0.35 : 1);
   if (manaNo > 0) { manaNo -= dt; if (manaNo <= 0) $('mp').classList.remove('no'); }
-  show('warn', s.phase === 'fight' && ((s.fightT > C.SHRINK_START - 3 && s.safeR > C.SAFE_MIN) || s.ents[ME].outT > 0)); // 範囲が縮んでいる間と、自分が外にいる間
+  { const me0 = s.ents[ME], edge = s.safeR - Math.hypot(me0.x, me0.z); show('warn', s.phase === 'fight' && me0.alive && (me0.outT > 0 || (s.fightT > C.SHRINK_START && edge < 5))); } // 自分が範囲の外にいるか、縮む縁がすぐそば(5m)まで来た時だけ(第25版: 縮んでいる間ずっと出すのをやめた)
   show('cross', me.alive); show('spell', me.alive);
   if (bannerT > 0 && bannerT < 50) { bannerT -= dt; }
 }
