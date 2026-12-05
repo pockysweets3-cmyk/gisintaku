@@ -456,7 +456,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     collar: new THREE.TorusGeometry(0.3, 0.09, 6, 10),
   };
   const spriteMat = () => new THREE.SpriteMaterial({ map: texGlow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
-  const hornMat0 = new THREE.MeshLambertMaterial({ color: 0xf2e6c8, flatShading: true }), BEASTC = new THREE.Color(0x8a2418), BEASTD = new THREE.Color(0x3a0f10), dragonMat = new THREE.MeshLambertMaterial({ color: 0x8a2418, flatShading: true }), wingMat = new THREE.MeshLambertMaterial({ color: 0x4a1418, flatShading: true, side: THREE.DoubleSide }), wingBone = new THREE.MeshLambertMaterial({ color: 0x2a0c10, flatShading: true });
+  const hornMat0 = new THREE.MeshLambertMaterial({ color: 0xf2e6c8, flatShading: true }), BEASTC = new THREE.Color(0x8a2418), BEASTD = new THREE.Color(0x3a0f10), dragonMat = new THREE.MeshLambertMaterial({ color: 0x8a2418, flatShading: true }), wingMat = new THREE.MeshLambertMaterial({ color: 0x4a1418, flatShading: true, side: THREE.DoubleSide }), wingBone = new THREE.MeshLambertMaterial({ color: 0x2a0c10, flatShading: true }), bellyMat = new THREE.MeshLambertMaterial({ color: 0xe8b070, flatShading: true }), monEye0 = new THREE.MeshBasicMaterial({ color: 0xffd34a });
   function makeMage(i) {
     const c = MAGE_COL[i], cLight = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.55).getHex(), cDark = new THREE.Color(c).multiplyScalar(0.62).getHex();
     const robeMat = new THREE.MeshLambertMaterial({ color: c, flatShading: true }), hatMat = new THREE.MeshLambertMaterial({ color: cDark, flatShading: true });
@@ -478,12 +478,21 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     const halo = new THREE.Sprite(spriteMat()); halo.scale.setScalar(1.1); orb.add(halo);
     const hand2 = add(G.hand, skin, -0.5, 1.05, 0.2);
     root.scale.setScalar(0.88); // 人の背丈を約1.8mに(帽子を除く)
-    const horns = new THREE.Group(); horns.visible = false; root.add(horns); // 竜化の間だけ出る角・牙・鼻先・翼・尾
-    const dAdd = (mat, x, y, z, sx, sy, sz, par = horns) => { const q = new THREE.Mesh(ico, mat); q.position.set(x, y, z); q.scale.set(sx, sy, sz); q.castShadow = true; par.add(q); return q; };
-    dAdd(dragonMat, 0, 1.6, 0.5, 0.2, 0.16, 0.36);                                  // 鼻先
-    dAdd(dragonMat, 0, 0.75, -0.75, 0.2, 0.2, 0.75).rotation.x = 0.5; dAdd(dragonMat, 0, 0.42, -1.45, 0.1, 0.1, 0.5).rotation.x = 0.25; // 尾
+    const horns = new THREE.Group(); horns.visible = false; root.add(horns); // 竜化の間だけ出るドラゴンの体(魔法使いの体は隠す)。前は +z
+    const dAdd = (mat, x, y, z, sx, sy, sz, par = horns, geo = ico) => { const q = new THREE.Mesh(geo, mat); q.position.set(x, y, z); q.scale.set(sx, sy, sz); q.castShadow = true; par.add(q); return q; };
+    dAdd(dragonMat, 0, 1.0, -0.1, 0.56, 0.52, 0.98);                                   // 胴
+    dAdd(bellyMat, 0, 0.82, 0.05, 0.44, 0.36, 0.8);                                    // 腹
+    dAdd(dragonMat, 0, 1.55, 0.62, 0.26, 0.5, 0.28).rotation.x = 0.6;                  // 首
+    dAdd(dragonMat, 0, 2.0, 0.98, 0.31, 0.27, 0.42); dAdd(dragonMat, 0, 1.92, 1.36, 0.2, 0.15, 0.3); // 頭と鼻先
+    for (const sg of [-1, 1]) {
+      dAdd(hornMat0, sg * 0.2, 2.34, 0.8, 0.07, 0.3, 0.07).rotation.set(-0.6, 0, -sg * 0.25);     // 角
+      dAdd(monEye0, sg * 0.2, 2.08, 1.22, 0.06, 0.05, 0.05, horns, sph).castShadow = false;        // 目
+      dAdd(dragonMat, sg * 0.42, 0.38, 0.45, 0.17, 0.4, 0.2); dAdd(dragonMat, sg * 0.46, 0.4, -0.6, 0.2, 0.42, 0.24); // 脚
+    }
+    dAdd(dragonMat, 0, 0.85, -1.15, 0.26, 0.24, 0.6).rotation.x = 0.3; dAdd(dragonMat, 0, 0.55, -1.95, 0.14, 0.13, 0.55).rotation.x = 0.35; dAdd(hornMat0, 0, 0.36, -2.45, 0.07, 0.07, 0.2); // 尾
+    for (let i = 0; i < 4; i++) dAdd(hornMat0, 0, 1.52 - i * 0.02, 0.2 - i * 0.36, 0.05, 0.14, 0.09);                                   // 背びれ
     const wings = [];
-    for (const sg of [-1, 1]) { const w = new THREE.Group(); w.position.set(sg * 0.3, 1.45, -0.3); horns.add(w); dAdd(wingBone, sg * 0.75, 0.35, 0, 0.8, 0.07, 0.07, w).rotation.z = sg * 0.4; dAdd(wingMat, sg * 0.95, 0.05, -0.05, 0.95, 0.6, 0.04, w); dAdd(wingMat, sg * 1.75, 0.2, -0.05, 0.5, 0.42, 0.04, w); wings.push(w); }
+    for (const sg of [-1, 1]) { const w = new THREE.Group(); w.position.set(sg * 0.3, 1.42, -0.15); horns.add(w); dAdd(wingBone, sg * 0.85, 0.3, 0, 0.9, 0.07, 0.07, w).rotation.z = sg * 0.35; dAdd(wingMat, sg * 1.0, 0.02, -0.12, 1.0, 0.05, 0.62, w); dAdd(wingMat, sg * 1.9, 0.16, -0.2, 0.55, 0.05, 0.44, w); wings.push(w); }
     for (const sg of [-1, 1]) { const h = new THREE.Mesh(ico, hornMat0); h.position.set(sg * 0.42, 2.25, 0.05); h.scale.set(0.12, 0.5, 0.12); h.rotation.z = -sg * 0.6; h.castShadow = true; horns.add(h); const f = new THREE.Mesh(ico, hornMat0); f.position.set(sg * 0.14, 1.52, 0.42); f.scale.set(0.05, 0.14, 0.05); f.rotation.x = Math.PI; horns.add(f); }
     root.visible = false; scene.add(root);
     return { root, body, hat, staff, orb, oa, ob, halo, hand2, robeMat, hatMat, horns, wings, col0: c, colD: cDark, bk: 0, shake: 0, shakeDir: [1, 0], sy: 1, sr: 0, sz: 0, sp: 0, tw: 0, h2: 0, lean: 0, leanZ: 0, gone: false, popT: 0, win: 0 };
@@ -1443,7 +1452,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       if (e.fallT > 0) { m.gy = 0; Y0 = 0; } else { m.gy = Math.abs(e.y - (m.gy || 0)) > 3 ? e.y : (m.gy || 0) + (e.y - (m.gy || 0)) * k25; Y0 = m.gy; } // 坂は細かい段なので、なめらかに追う
       m.root.position.set(x, ty + Y0, z);
       { const bt = e.beastT > 0 ? 1 : 0; if (m.bk !== bt || bt) { m.bk += (bt - m.bk) * k12; if (Math.abs(m.bk - bt) < 0.005) m.bk = bt; // 獣化: 体が大きく、赤黒くなり、角が出る
-          m.root.scale.setScalar(0.88 + 0.72 * m.bk); m.horns.visible = m.bk > 0.3; m.horns.scale.setScalar(Math.max(0.01, m.bk)); { const fl = Math.sin(time * (spd > 2 ? 9 : 4.5) + e.id) * (spd > 2 ? 0.55 : 0.22); m.wings[0].rotation.z = 0.15 + fl; m.wings[1].rotation.z = -0.15 - fl; m.wings[0].rotation.y = 0.35; m.wings[1].rotation.y = -0.35; } m.robeMat.color.setHex(m.col0).lerp(BEASTC, m.bk); m.hatMat.color.setHex(m.colD).lerp(BEASTD, m.bk);
+          m.root.scale.setScalar(0.88 + 0.62 * m.bk); { const dr = m.bk > 0.5; m.horns.visible = dr; m.body.visible = m.hat.visible = m.staff.visible = m.hand2.visible = !dr; m.horns.scale.setScalar(Math.max(0.01, dr ? (m.bk - 0.5) * 2 : 0.01)); } { const fl = Math.sin(time * (spd > 2 ? 9 : 4.5) + e.id) * (spd > 2 ? 0.55 : 0.22); m.wings[0].rotation.z = 0.15 + fl; m.wings[1].rotation.z = -0.15 - fl; m.wings[0].rotation.y = 0.35; m.wings[1].rotation.y = -0.35; } m.robeMat.color.setHex(m.col0).lerp(BEASTC, m.bk); m.hatMat.color.setHex(m.colD).lerp(BEASTD, m.bk);
           if (bt) floorLight(x, z, 7, 0xe0553f, 0.5 + 0.2 * Math.sin(time * 8)); } }
       if (!(e.fallT > 0)) m.root.rotation.set(0, Math.PI / 2 - e.face, 0);
       m.sr += (tStaff - m.sr) * k25; m.staff.rotation.x = m.sr;
