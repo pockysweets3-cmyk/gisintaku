@@ -67,7 +67,7 @@ const app = $('app');
 const renderer = new THREE.WebGLRenderer({ antialias: /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) || new URLSearchParams(location.search).has('lite'), powerPreference: 'high-performance', preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !(/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) || new URLSearchParams(location.search).has('lite')); // phones: no shadow pass (players and ball keep their soft spot underneath)
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 // quality tier: full CG pipeline (contact shadows, bloom) on desktop, lighter on phones
 const QUALITY = /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) || new URLSearchParams(location.search).has('lite') ? 'lite' : 'full';
@@ -114,7 +114,7 @@ scene.add(sun);
 // ---- quality levels: lowered automatically while playing when the frame rate stays low (only for this visit: every page load starts at full quality) ----
 // 0 everything / 1 no ambient occlusion / 2 75% resolution + 2048 shadows / 3 55% resolution, no bloom
 const QPARAM = new URLSearchParams(location.search).get('q');
-const BASE_DPR = Math.min(devicePixelRatio, QUALITY === 'lite' ? 1.5 : 2); // phones: 1.5x is sharp enough and much lighter than 3x
+const BASE_DPR = Math.min(devicePixelRatio, QUALITY === 'lite' ? 1.25 : 2); // phones: 1.5x is sharp enough and much lighter than 3x
 let QLEVEL = QPARAM !== null ? clamp(+QPARAM || 0, 0, 3) : QUALITY === 'lite' ? 1 : 0;
 try { localStorage.removeItem('wr.q'); } catch (e) {} // an older build remembered the lowered level; forget it
 function applyQuality(l) {
@@ -235,7 +235,8 @@ function buildCourt(surfId) {
   for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.08, 8), mat(0x2b2f3a)); post.position.set(s * netW / 2, 0.54, 0); post.castShadow = true; g.add(post); }
   // anime stadium (stage.js): horseshoe stands, roof, scoreboard, floodlights, umpire chair, benches, trees, hills, clouds
   const seats = buildStadium(g, COURT, () => R());
-  crowd = buildCrowd(g, seats, QUALITY === 'lite'); crowdBase = seats;
+  const fans = QUALITY === 'lite' ? seats.filter((_, i) => i % 2 === 0) : seats; // phones: every other seat
+  crowd = buildCrowd(g, fans, QUALITY === 'lite'); crowdBase = fans;
   // solid props (umpire chair, posts, benches, umbrellas, stands) cast shadows onto the ground; flat
   // ground pieces, lines, see-through things and the crowd figures do not
   g.traverse((o) => {
@@ -272,7 +273,8 @@ function mergeStatic(g) {
 let cheerT = 0;
 function updateCrowd(dt, t) {
   if (!crowd) return;
-  cheerT = Math.max(0, cheerT - dt);
+  const was = cheerT; cheerT = Math.max(0, cheerT - dt);
+  if (QUALITY === 'lite' && cheerT <= 0 && was <= 0) return; // phones: the crowd only moves when it cheers
   const m4 = new THREE.Matrix4();
   const amp = cheerT > 0 ? 0.35 : 0.04;
   for (let i = 0; i < crowdBase.length; i++) {
@@ -1635,7 +1637,7 @@ function updateHud() {
   }
   $('rally').classList.toggle('on', G.rally >= 2);
   $('rallyN').textContent = G.rally;
-  for (const p of G.players.slice(0, 2)) {
+  for (const p of G.players.slice(0, 1)) { // only your own gauges are shown
     const root = $('st' + p.idx);
     root.querySelector('.hp i').style.width = (p.hp / CFG.hpMax * 100) + '%';
     root.querySelector('.hp').classList.toggle('low', p.exhausted);
