@@ -456,7 +456,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     collar: new THREE.TorusGeometry(0.3, 0.09, 6, 10),
   };
   const spriteMat = () => new THREE.SpriteMaterial({ map: texGlow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
-  const hornMat0 = new THREE.MeshLambertMaterial({ color: 0xf2e6c8, flatShading: true }), BEASTC = new THREE.Color(0x7a1f1a), BEASTD = new THREE.Color(0x3a0f10);
+  const hornMat0 = new THREE.MeshLambertMaterial({ color: 0xf2e6c8, flatShading: true }), BEASTC = new THREE.Color(0x8a2418), BEASTD = new THREE.Color(0x3a0f10), dragonMat = new THREE.MeshLambertMaterial({ color: 0x8a2418, flatShading: true }), wingMat = new THREE.MeshLambertMaterial({ color: 0x4a1418, flatShading: true, side: THREE.DoubleSide }), wingBone = new THREE.MeshLambertMaterial({ color: 0x2a0c10, flatShading: true });
   function makeMage(i) {
     const c = MAGE_COL[i], cLight = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.55).getHex(), cDark = new THREE.Color(c).multiplyScalar(0.62).getHex();
     const robeMat = new THREE.MeshLambertMaterial({ color: c, flatShading: true }), hatMat = new THREE.MeshLambertMaterial({ color: cDark, flatShading: true });
@@ -478,10 +478,15 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     const halo = new THREE.Sprite(spriteMat()); halo.scale.setScalar(1.1); orb.add(halo);
     const hand2 = add(G.hand, skin, -0.5, 1.05, 0.2);
     root.scale.setScalar(0.88); // 人の背丈を約1.8mに(帽子を除く)
-    const horns = new THREE.Group(); horns.visible = false; root.add(horns); // 獣化の間だけ出る角と牙
+    const horns = new THREE.Group(); horns.visible = false; root.add(horns); // 竜化の間だけ出る角・牙・鼻先・翼・尾
+    const dAdd = (mat, x, y, z, sx, sy, sz, par = horns) => { const q = new THREE.Mesh(ico, mat); q.position.set(x, y, z); q.scale.set(sx, sy, sz); q.castShadow = true; par.add(q); return q; };
+    dAdd(dragonMat, 0, 1.6, 0.5, 0.2, 0.16, 0.36);                                  // 鼻先
+    dAdd(dragonMat, 0, 0.75, -0.75, 0.2, 0.2, 0.75).rotation.x = 0.5; dAdd(dragonMat, 0, 0.42, -1.45, 0.1, 0.1, 0.5).rotation.x = 0.25; // 尾
+    const wings = [];
+    for (const sg of [-1, 1]) { const w = new THREE.Group(); w.position.set(sg * 0.3, 1.45, -0.3); horns.add(w); dAdd(wingBone, sg * 0.75, 0.35, 0, 0.8, 0.07, 0.07, w).rotation.z = sg * 0.4; dAdd(wingMat, sg * 0.95, 0.05, -0.05, 0.95, 0.6, 0.04, w); dAdd(wingMat, sg * 1.75, 0.2, -0.05, 0.5, 0.42, 0.04, w); wings.push(w); }
     for (const sg of [-1, 1]) { const h = new THREE.Mesh(ico, hornMat0); h.position.set(sg * 0.42, 2.25, 0.05); h.scale.set(0.12, 0.5, 0.12); h.rotation.z = -sg * 0.6; h.castShadow = true; horns.add(h); const f = new THREE.Mesh(ico, hornMat0); f.position.set(sg * 0.14, 1.52, 0.42); f.scale.set(0.05, 0.14, 0.05); f.rotation.x = Math.PI; horns.add(f); }
     root.visible = false; scene.add(root);
-    return { root, body, hat, staff, orb, oa, ob, halo, hand2, robeMat, hatMat, horns, col0: c, colD: cDark, bk: 0, shake: 0, shakeDir: [1, 0], sy: 1, sr: 0, sz: 0, sp: 0, tw: 0, h2: 0, lean: 0, leanZ: 0, gone: false, popT: 0, win: 0 };
+    return { root, body, hat, staff, orb, oa, ob, halo, hand2, robeMat, hatMat, horns, wings, col0: c, colD: cDark, bk: 0, shake: 0, shakeDir: [1, 0], sy: 1, sr: 0, sz: 0, sp: 0, tw: 0, h2: 0, lean: 0, leanZ: 0, gone: false, popT: 0, win: 0 };
   }
   const mages = [0, 1, 2, 3].map(makeMage);
   let hiddenId = -1; // カメラが寄りすぎたとき、自分を隠す
@@ -1171,7 +1176,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       }
       case 'beam': { const key = ev.from ? 'LP' : ev.spell; bolt(ev.pts, isU(ev) ? 0.42 : key === 'aL' ? 0.24 : 0.3, BOLTC[key] || 0x8f6bff, isU(ev) ? 6 : key === 'aL' ? 1 : 3, isU(ev) ? 1.7 : 1); if (isU(ev)) { const q = ev.pts[ev.pts.length - 1]; if (ev.id === meId) pulse(0, 0.012); shockAt(q[0], 1.2, q[1], 0.03); } break; }
       case 'cone': {
-        if (ev.spell === 'aS' || ev.spell === 'SS' || ev.spell === 'zC') { // 切り裂く: 煙ではなく、弧を描く白い閃き(獣の爪は赤い3本)
+        if (ev.spell === 'aS' || ev.spell === 'SS') { // 切り裂く: 煙ではなく、弧を描く白い閃き
           const claw = ev.spell === 'zC', hex = claw ? 0xff7a5a : 0xf2f6fa, arcs = claw ? 3 : ev.spell === 'SS' ? 2 : 1, yb = (ev.y || 0) + 1.15;
           for (let k = 0; k < arcs; k++) for (let i = 0; i < 22; i++) {
             const u = i / 21 - 0.5, a = ev.ang + u * 2 * ev.half * (k % 2 ? -1 : 1), rr = ev.range * (0.62 + 0.3 * Math.cos(u * 2.2)) - k * 0.5, cx = Math.cos(a), cz = Math.sin(a);
@@ -1184,7 +1189,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
         const n = 46;
         for (let i = 0; i < n; i++) {
           const a = ev.ang + R(ev.half), cx = Math.cos(a), cz = Math.sin(a), pull = ev.spell === 'WG', v = (9 + Math.random() * 16) * (pull ? -0.7 : 1), st = pull ? ev.range * (0.5 + Math.random() * 0.5) : 1.0;
-          smoke.add(ev.x + cx * st, 0.5 + Math.random() * 1.4, ev.z + cz * st, cx * v, 0.6 + Math.random() * 2.4, cz * v, 0.5 + Math.random() * 0.55, 0.9, 3.6, ev.spell === 'WP' ? (i % 4 === 0 ? 0x9ab040 : 0xd8e88a) : pull ? (i % 4 === 0 ? 0xa9a0e0 : 0xe8e8ff) : (i % 4 === 0 ? 0xbcd3e6 : 0xf4fbff), -0.8, pull ? 1 : 3.2);
+          smoke.add(ev.x + cx * st, 0.5 + Math.random() * 1.4, ev.z + cz * st, cx * v, 0.6 + Math.random() * 2.4, cz * v, 0.5 + Math.random() * 0.55, 0.9, 3.6, ev.spell === 'zC' ? (i % 3 === 0 ? 0xff5a2a : i % 3 === 1 ? 0xffb04a : 0xfff1c9) : ev.spell === 'WP' ? (i % 4 === 0 ? 0x9ab040 : 0xd8e88a) : pull ? (i % 4 === 0 ? 0xa9a0e0 : 0xe8e8ff) : (i % 4 === 0 ? 0xbcd3e6 : 0xf4fbff), -0.8, pull ? 1 : 3.2);
           if (i % 3 === 0) glow.add(ev.x + cx, 1 + R(0.5), ev.z + cz, cx * v * 1.3, R(2), cz * v * 1.3, 0.22, 0.6, 0.1, 0xffffff, 0, 3);
         }
         const f = new THREE.Mesh(fanGeo, basic(0xffffff, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); f.position.set(ev.x, 0.09, ev.z); f.rotation.y = -ev.ang; f.renderOrder = 6;
@@ -1438,7 +1443,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       if (e.fallT > 0) { m.gy = 0; Y0 = 0; } else { m.gy = Math.abs(e.y - (m.gy || 0)) > 3 ? e.y : (m.gy || 0) + (e.y - (m.gy || 0)) * k25; Y0 = m.gy; } // 坂は細かい段なので、なめらかに追う
       m.root.position.set(x, ty + Y0, z);
       { const bt = e.beastT > 0 ? 1 : 0; if (m.bk !== bt || bt) { m.bk += (bt - m.bk) * k12; if (Math.abs(m.bk - bt) < 0.005) m.bk = bt; // 獣化: 体が大きく、赤黒くなり、角が出る
-          m.root.scale.setScalar(0.88 + 0.55 * m.bk); m.horns.visible = m.bk > 0.3; m.robeMat.color.setHex(m.col0).lerp(BEASTC, m.bk); m.hatMat.color.setHex(m.colD).lerp(BEASTD, m.bk);
+          m.root.scale.setScalar(0.88 + 0.72 * m.bk); m.horns.visible = m.bk > 0.3; m.horns.scale.setScalar(Math.max(0.01, m.bk)); { const fl = Math.sin(time * (spd > 2 ? 9 : 4.5) + e.id) * (spd > 2 ? 0.55 : 0.22); m.wings[0].rotation.z = 0.15 + fl; m.wings[1].rotation.z = -0.15 - fl; m.wings[0].rotation.y = 0.35; m.wings[1].rotation.y = -0.35; } m.robeMat.color.setHex(m.col0).lerp(BEASTC, m.bk); m.hatMat.color.setHex(m.colD).lerp(BEASTD, m.bk);
           if (bt) floorLight(x, z, 7, 0xe0553f, 0.5 + 0.2 * Math.sin(time * 8)); } }
       if (!(e.fallT > 0)) m.root.rotation.set(0, Math.PI / 2 - e.face, 0);
       m.sr += (tStaff - m.sr) * k25; m.staff.rotation.x = m.sr;

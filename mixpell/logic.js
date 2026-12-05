@@ -54,7 +54,7 @@ export const SPELLS = {
   sG: { key: 'sG', name: '重力の枷', cost: 30, windup: 0.35, recover: 0.30, kind: 'curse', el: 6, r: 9, slow: 3, lock: 3, cd: 11, tier: 0 }, // まわりの相手を重くする: 足が鈍り、移動スキルを封じ、宙にいれば落とす
   sD: { key: 'sD', name: '闇隠れ', cost: 28, windup: 0.25, recover: 0.20, kind: 'buff', el: 7, dur: 4.5, cd: 12, tier: 0 },        // 姿を消す(攻撃すると解ける)
   sP: { key: 'sP', name: '光合成', cost: 30, windup: 0.35, recover: 0.25, kind: 'buff', el: 8, dur: 5, cd: 12, heal: 6, tier: 0 }, // 体力がじわじわ戻り、火・毒・種が消える
-  sB: { key: 'sB', name: '大獣召喚', cost: 30, windup: 0.40, recover: 0.30, kind: 'summon', prop: 'ogre', one: true, dist: 2.4, cd: 14, dmg: 15, kb: 13, sdmg: 40, tier: 0 }, // 大きな魔物を1体出す。体力が多く、重い一撃で殴る
+  sB: { key: 'sB', name: '大獣召喚', cost: 30, windup: 0.40, recover: 0.30, kind: 'summon', prop: 'ogre', one: true, dist: 2.4, cd: 10, dmg: 15, kb: 13, sdmg: 40, tier: 0 }, // 大きな魔物を1体出す。体力が多く、重い一撃で殴る
   sS: { key: 'sS', name: '刃の構え', cost: 28, windup: 0.25, recover: 0.20, kind: 'buff', el: 10, dur: 6, cd: 12, pois: 3, tier: 0 },   // 自分の技の威力が上がり、当てた相手に裂傷(じわじわ減る)
   // 移動: 魔力は使わず、待ち時間(cd)で回す。回避を兼ねる
   mF: { key: 'mF', name: '爆炎跳び', cost: 0, kind: 'dash', dist: 8, time: 0.30, iframe: 0.16, cd: 2.0, aoe: 2.8, dmg: 10, kb: 10, sdmg: 10, tier: 1 }, // 出発点で爆発
@@ -68,7 +68,7 @@ export const SPELLS = {
   mB: { key: 'mB', name: '獣跳び', cost: 0, kind: 'dash', dist: 8, time: 0.28, iframe: 0.20, cd: 2.0, quake: 2.6, dmg: 9, kb: 8, sdmg: 10, fwd: true, tier: 1 }, // 飛びかかり、着地でかみつく
   mS: { key: 'mS', name: '一閃', cost: 0, kind: 'blink', dist: 7.5, dmg: 12, stun: 0, kb: 3, cd: 2.3, fwd: true, tier: 1 },                                   // 一瞬で駆け抜け、通り道を斬る
   // 獣化(獣を3つそろえた必殺技)の間だけ使う技
-  zC: { key: 'zC', name: '獣の爪', cost: 0, windup: 0.25, recover: 0.20, kind: 'cone', range: 5.2, half: 1.0, dmg: 17, kb: 9, tier: 2, sdmg: 50 },
+  zC: { key: 'zC', name: '竜の息', cost: 0, windup: 0.25, recover: 0.22, kind: 'cone', range: 9.5, half: 0.5, dmg: 14, burn: 2.5, kb: 6, tier: 2, sdmg: 45 },
   zR: { key: 'zR', name: '咆哮', cost: 0, windup: 0.25, recover: 0.30, kind: 'nova', r: 7, dmg: 9, kb: 13, stun: 0.5, cd: 4, tier: 2 },
   // 獣・刃を含む組み合わせ技(必殺技の中で出る)
   BB: { key: 'BB', name: '獣王の群れ', cost: 30, windup: 0.4, recover: 0.3, kind: 'summon', prop: 'ogre', dist: 2.6, dmg: 15, kb: 13, sdmg: 40, tier: 2 },
@@ -152,7 +152,7 @@ for (const k of [...ATK_KEYS, ...SPELL_KEYS]) {
   }
   POW[k] = o;
 }
-POW.zC = { ...SPELLS.zC, pow: true, dmg: 22, cost: 0 }; POW.zR = { ...SPELLS.zR, pow: true };
+POW.zC = { ...SPELLS.zC, pow: true, dmg: 18, range: 11, cost: 0 }; POW.zR = { ...SPELLS.zR, pow: true };
 const defOf = (key, pow) => (pow && POW[key]) || SPELLS[key];
 // 属性3つ(攻撃・移動・特殊の順)→ それぞれのスキル
 export function skillsOf(a, b, c) { return { atk: 'a' + ELC[a], mov: 'm' + ELC[b], spc: 's' + ELC[c ?? a] }; }
@@ -163,7 +163,7 @@ export const ITEMS = { hp: { amt: 35, respawn: 40, first: 0 }, mana: { amt: 40, 
 const ULT_KAN = ['', '炎', '氷', '雷', '岩', '嵐', '重', '闇', '森', '獣', '刃'];
 export function ultOf(els) {
   const t = els.slice(0, 3).sort((x, y) => x - y);
-  if (t[0] === 9 && t[2] === 9) return { els: t, keys: [], hitEls: t, name: '獣化', beast: true }; // 獣を3つそろえた時だけ: 魔物に変身する
+  if (t[0] === 9 && t[2] === 9) return { els: t, keys: [], hitEls: t, name: '竜化', beast: true }; // 獣を3つそろえた時だけ: ドラゴンに変身する
   return { els: t, keys: [spellKey(t[0], t[1]), spellKey(t[1], t[2]), spellKey(t[0], t[2])], hitEls: [t[0], t[1], t[2]], name: '極・' + t.map((i) => ULT_KAN[i]).join('') };
 }
 
@@ -1381,6 +1381,7 @@ function updateEnt(s, e, inp) {
   e.ultBuf = inp.ult ? C.CAST_BUF : Math.max(0, e.ultBuf - dt);
   for (let i = 1; i <= NUM_EL; i++) if (e.bt[i] > 0) e.bt[i] = Math.max(0, e.bt[i] - dt);
   e.spcCd = Math.max(0, e.spcCd - dt); e.lockT = Math.max(0, e.lockT - dt);
+  if (e.spc === 'sB') for (const q of s.props) if (!q.dead && q.kind === 'ogre' && q.owner === e.id && !q.pow && q.hp > 0) { e.spcCd = SPELLS.sB.cd; break; } // 大獣が生きている間は呼び直せない。待ち時間は、倒れて(消えて)から数え始める
   if (s.phase === 'fight') e.ult = Math.min(C.ULT_MAX, e.ult + C.ULT_TIME * dt);
   // 杖を拾う: 近くに落ちている杖と、自分の杖を取り替える(自分の杖はその場に残る)
   e.pickCd = Math.max(0, (e.pickCd || 0) - dt);
