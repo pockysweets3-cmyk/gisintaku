@@ -238,6 +238,8 @@ function bindInput() {
   window.addEventListener('keydown', (e) => {
     const c = e.code, m = G.mode;
     if (e.target && e.target.tagName === 'INPUT') { if (c === 'Enter') $('joinroom').click(); return; }
+    if (!$('help').hidden) { if (c === 'Escape' || c === 'KeyH' || c === 'Enter') { e.preventDefault(); helpShow(false); } return; }
+    if (c === 'KeyH' && !e.repeat && (m === 'title' || m === 'pause' || m === 'result')) { helpShow(true); return; }
     if (!$('mpp').hidden) { if (c === 'Escape') UI.panel(false); return; }
     if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(c)) e.preventDefault();
     if (c === 'KeyM' && !e.repeat) { toggleMute(); return; }
@@ -263,6 +265,7 @@ function bindInput() {
   $('resume').onclick = () => { G.mode = G.prevMode; }; $('retry').onclick = () => startGame(); $('quit').onclick = toTitle;
   $('mute').onclick = toggleMute; window.addEventListener('pointerdown', () => SND.init());
   appInit();
+  $('helpb').onclick = () => helpShow(true); $('phelp').onclick = () => helpShow(true); $('hclose').onclick = () => helpShow(false);
   $('pbtn').onclick = () => { if (!NET.on && (G.mode === 'race' || G.mode === 'count')) { G.prevMode = G.mode; G.mode = 'pause'; } };
   /* タッチ操作: 画面のどこでも触って左右に動かすと曲がる。右下のボタンでドリフト・能力・アイテム */
   const setTouch = (on) => { if (G.touch !== on) { G.touch = on; document.body.classList.toggle('touch', on); } };
@@ -311,6 +314,7 @@ function appInit() {
   };
   try { if ('serviceWorker' in navigator && window.isSecureContext && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (err) {}
 }
+function helpShow(on) { $('help').hidden = !on; }
 function toggleMute() { SND.init(); SND.setMute(!SND.muted); $('mute').classList.toggle('off', SND.muted); }
 
 /* ---------- 起動 ---------- */
