@@ -14,7 +14,7 @@
 <style>
 :root{--asph:#22252a;--asph2:#2c3036;--ink:#f1efe8;--dim:#a3a7ab;--yel:#f2c230;--line:rgba(241,239,232,.2);--num:"Big Shoulders Display","Arial Narrow",sans-serif}
 html,body{margin:0;height:100%;background:#1c2431;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;font-family:"BIZ UDPGothic",system-ui,-apple-system,"Hiragino Sans",sans-serif;color:var(--ink)}
-canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #ov{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(14,15,17,.74);padding:16px;box-sizing:border-box}
 #ov.hide{display:none}
 .card{max-width:560px;width:100%;background:var(--asph);border-top:4px solid var(--yel);padding:22px 22px 20px;max-height:94vh;overflow:auto;box-sizing:border-box}
@@ -156,7 +156,7 @@ html,body{background:#06101c}
  --sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
 *{box-sizing:border-box}
 
-canvas{display:block;position:fixed;inset:0;width:100vw;height:100vh}
+canvas{display:block;position:fixed;inset:0;width:100%;height:100%}
 #hud{touch-action:none}
 .bt .t{white-space:nowrap;letter-spacing:0}.bt[data-k=dash] .t{font-size:11px}
 .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
@@ -794,7 +794,7 @@ const coarse=window.matchMedia&&matchMedia('(pointer:coarse)').matches;
 let cw=0,ch=0,dpr=1,ok3d=typeof THREE!=='undefined',renderer=null,scene=null,camera=null;
 const cam={yaw:0,pitch:-.12,p:[0,0,0],f:[0,0,1],r:[1,0,0],fh:[0,0,1],aim:null,aimEnemy:false};
 const M={units:[],bullets:new Map(),fx:[],walls:new Map(),pads:new Map(),slashes:new Map(),sid:null};
-function resize(){dpr=Math.min(window.devicePixelRatio||1,coarse?1.5:2);cw=innerWidth;ch=innerHeight;hc.width=cw*dpr;hc.height=ch*dpr;if(OLRES)OLRES.value.set(cw,ch);
+function resize(){dpr=Math.min(window.devicePixelRatio||1,coarse?1.5:2);cw=gl.clientWidth||innerWidth;ch=gl.clientHeight||innerHeight;hc.width=cw*dpr;hc.height=ch*dpr;if(OLRES)OLRES.value.set(cw,ch);
  if(renderer){renderer.setPixelRatio(dpr);renderer.setSize(cw,ch,false);camera.aspect=cw/ch;camera.updateProjectionMatrix();if(FX.comp){FX.comp.setPixelRatio(dpr);FX.comp.setSize(cw,ch);}}}
 // 近未来の街の壁: 面の継ぎ目と帯状の窓。明かりのついた窓は発光マップにも描く(夕暮れでも光る)
 function futTex(rows,cols,wall,glass,seed,apt){try{const W2=64*cols,H2=64*rows,c=document.createElement('canvas'),e=document.createElement('canvas');c.width=e.width=W2;c.height=e.height=H2;
@@ -1668,7 +1668,7 @@ function hud(){
  {const ce=$('count'),n=S.cd>0?String(Math.ceil(S.cd/.8)):'';if(ce.textContent!==n){ce.textContent=n;ce.className=n?'num on':'num';}}
  const p=S.player,fu=focusUnit(),dt=frameDt;
  {const zt=p.alive&&!S.over&&SK[p.ld[p.mi]].zoom?p.chg[p.mi]:0,zg=zt*zt*(3-2*zt);cam.zoom=zg>(cam.zoom||0)?zg:Math.max(zg,(cam.zoom||0)-dt*6);if(cam.zoom<.01)cam.zoom=0;}
- document.body.classList.toggle('portrait',innerHeight>innerWidth);
+ document.body.classList.toggle('portrait',ch>cw);
  drawReticle(p);
  // Layer1: ロックオン枠(見えている敵)と味方の印
  let mi=0;if(cam.zoom<=.25)for(const u of S.units){if(!u.alive||u.isP||mi>=MK.length)continue;const ally=u.team===0;if(!ally&&!(p.alive?sees(p,u):true))continue;
@@ -1899,6 +1899,8 @@ if(ok3d)loadModels().then(()=>{buildScene();resize();prewarm();});
  let lastFx=0;const FXS=['hit_orange','hit_blue','slash_cyan','explosion','smoke','shockwave_blue','dust_landing','teleport'];const f=()=>{requestAnimationFrame(f);if(performance.now()-lastFx>(location.hash==='#fxview'?900:1500)){lastFx=performance.now();FXS.forEach((id,i)=>vfx(id,ox-70+i*20,26,oz+100,22));}vfxStep();if(MV)mvStep(frameDt||1/60);const k=Math.floor(performance.now()/4000)%SH.length,s2=MV?(()=>{const cx=[-150,0,150][Math.floor(performance.now()/3000)%3];return[[cx,28,330],[cx,14,220]];})():location.hash==='#fxview'?[[0,34,190],[0,26,100]]:SH[k];cam2.position.set(ox+s2[0][0],s2[0][1],oz+s2[0][2]);cam2.lookAt(ox+s2[1][0],s2[1][1],oz+s2[1][2]);c.sh.rotation.y+=.012;b.cube.rotation.y+=.03;cam2.aspect=innerWidth/innerHeight;cam2.updateProjectionMatrix();UT.value=performance.now()/1000;if(FX.comp){FX.comp.passes[0].camera=cam2;FX.comp.render();}else renderer.render(scene,cam2);};f();
 }catch(e){console.error('skillview',e);}},1500);};SV();addEventListener('hashchange',SV);setTimeout(SV,1000);setTimeout(SV,3000);}
 addEventListener('resize',()=>{resize();layoutButtons();});resize();
+setInterval(()=>{const w=gl.clientWidth,h=gl.clientHeight;if(w&&h&&(w!==cw||h!==ch)){resize();layoutButtons();}},250);
+addEventListener('orientationchange',()=>{[60,300,800].forEach(t=>setTimeout(()=>{resize();layoutButtons();},t));});
 let last=performance.now();
 let frameDt=1/60;
 // 確認用(#perf): 1フレームが50msを超えた回数と、いちばん長かった時間を隅に出す
