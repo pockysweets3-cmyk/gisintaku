@@ -105,6 +105,10 @@ const cam = { dist: 7.6, cx: 0, cy: 6, cz: 0, yaw: 0, pitch: -0.16, px: 0, py: 2
 const keys = new Set();
 const inp = { fire: false, fireLatch: false, spec: false, specLatch: false, dodge: false, jump: false, pick: false, mdx: 0, mdy: 0, mx: 0.5, my: 0.5 };
 const pad = { lx: 0, ly: 0, rx: 0, ry: 0, fire: false, spec: false, prev: [], nav: 0, navT: 0 };
+// スマホ(第19版): 画面の左半分をさわるとその場に移動スティック、右側は技のボタンと、なぞって視点。#touch で PC でも試せる
+const TOUCH = hash.includes('touch') || (typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches && (navigator.maxTouchPoints || 0) > 0);
+const tch = { lx: 0, ly: 0, ff: false, ids: new Map() }; // ids: 指の番号 → { role, x, y, ox, oy, el }
+if (TOUCH) { document.body.classList.add('touch'); Object.assign(BADGE, { a: '<b class="tb">攻撃</b>', m: '<b class="tb">移動</b>', s: '<b class="tb">特殊</b>', u: '<b class="tb">必殺</b>' }); } // キーの絵の代わりに、枠の名前
 
 // ---- 入力 ----
 addEventListener('keydown', (e) => {
@@ -132,7 +136,7 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); inp.fire = false; inp.spec = false; });
 canvas.addEventListener('mousedown', (e) => {
-  if (scene !== 'play' || paused) return;
+  if (scene !== 'play' || paused || TOUCH) return;
   if (e.button === 0) { inp.fire = true; inp.fireLatch = true; } // 一瞬のクリックも取りこぼさない
   if (e.button === 2) { inp.spec = true; inp.specLatch = true; }
   if (!cam.locked) lockPointer();
@@ -144,6 +148,7 @@ addEventListener('mousemove', (e) => {
   if (cam.locked) { inp.mdx += e.movementX || 0; inp.mdy += e.movementY || 0; }
 });
 function lockPointer() {
+  if (TOUCH) return;
   try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 固定できなくても遊べる */ }
 }
 document.addEventListener('pointerlockchange', () => {
@@ -152,6 +157,71 @@ document.addEventListener('pointerlockchange', () => {
   if (cam.locked) everLocked = true;
 });
 let everLocked = false;
+
+// ---- タッチ操作 ----
+if (TOUCH) {
+  const STICK_R = 52, LOOK = 2.6; // スティックの半径(px)、なぞった1pxを マウス何px ぶんに数えるか
+  const press = (el, on) => { if (el) el.classList.toggle('down', on); };
+  const btnDown = (kind) => {
+    if (kind === 'a') { inp.fire = true; inp.fireLatch = true; }
+    else if (kind === 's') { inp.spec = true; inp.specLatch = true; }
+    else if (kind === 'm') inp.dodge = true;
+    else if (kind === 'u') inp.ult = true;
+    else if (kind === 'jump') inp.jump = true;
+    else if (kind === 'pick') inp.pick = true;
+    else if (kind === 'ff') tch.ff = true;
+    else if (kind === 'pause') setPaused(!paused && !menu);
+  };
+  const btnUp = (kind) => { if (kind === 'a') inp.fire = false; else if (kind === 's') inp.spec = false; else if (kind === 'ff') tch.ff = false; };
+  const kindOf = (t) => { const el = t && t.closest && (t.closest('.sl') || t.closest('[data-tb]')); return el ? [el.dataset.tb || el.id.slice(3), el] : null; };
+  const inPlay = () => scene === 'play' && !paused && !menu;
+  addEventListener('touchstart', (e) => {
+    audio.init();
+    if (scene !== 'play') return; // メニューは、ふつうのタップ(click)にまかせる
+    if (e.target.closest && e.target.closest('#pause')) return;
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const k = kindOf(t.target);
+      if (k) { if (k[0] === 'pause' || inPlay() || k[0] === 'ff') { btnDown(k[0]); press(k[1], true); tch.ids.set(t.identifier, { role: 'btn', kind: k[0], el: k[1], x: t.clientX, y: t.clientY }); } continue; }
+      if (!inPlay()) continue;
+      let hasStick = false; for (const v of tch.ids.values()) if (v.role === 'stick') hasStick = true;
+      if (t.clientX < innerWidth * 0.45 && !hasStick) {
+        tch.ids.set(t.identifier, { role: 'stick', ox: t.clientX, oy: t.clientY });
+        const st = $('stick'); st.hidden = false; st.style.left = t.clientX + 'px'; st.style.top = t.clientY + 'px'; st.firstElementChild.style.transform = '';
+      } else tch.ids.set(t.identifier, { role: 'look', x: t.clientX, y: t.clientY });
+    }
+  }, { passive: false });
+  addEventListener('touchmove', (e) => {
+    if (scene !== 'play' || (e.target.closest && e.target.closest('#pause'))) return;
+    e.preventDefault();
+    for (const t of e.changedTouches) {
+      const v = tch.ids.get(t.identifier); if (!v) continue;
+      if (v.role === 'stick') {
+        let dx = t.clientX - v.ox, dy = t.clientY - v.oy; const d = Math.hypot(dx, dy);
+        if (d > STICK_R) { v.ox += dx * (1 - STICK_R / d) * 0.5; v.oy += dy * (1 - STICK_R / d) * 0.5; dx *= STICK_R / d; dy *= STICK_R / d; const st = $('stick'); st.style.left = v.ox + 'px'; st.style.top = v.oy + 'px'; } // 指が遠くへ行ったら、土台がついてくる
+        const m = Math.min(1, d / STICK_R), dz = m < 0.16 ? 0 : (m - 0.16) / 0.84, k = d > 0 ? dz / d : 0;
+        tch.lx = (t.clientX - v.ox) * k; tch.ly = (t.clientY - v.oy) * k; const n = Math.hypot(tch.lx, tch.ly); if (n > 1) { tch.lx /= n; tch.ly /= n; }
+        $('stick').firstElementChild.style.transform = `translate(${dx}px,${dy}px)`;
+      } else { // 視点: 何もない所でも、攻撃ボタンを押したままでも、なぞれば回る(撃ちながら狙える)
+        if (inPlay()) { inp.mdx += (t.clientX - v.x) * LOOK; inp.mdy += (t.clientY - v.y) * LOOK; }
+        v.x = t.clientX; v.y = t.clientY;
+      }
+    }
+  }, { passive: false });
+  const end = (e) => {
+    for (const t of e.changedTouches) {
+      const v = tch.ids.get(t.identifier); if (!v) continue;
+      tch.ids.delete(t.identifier);
+      if (v.role === 'stick') { tch.lx = tch.ly = 0; $('stick').hidden = true; }
+      else if (v.role === 'btn') { btnUp(v.kind); press(v.el, false); }
+    }
+  };
+  addEventListener('touchend', end); addEventListener('touchcancel', end);
+  addEventListener('contextmenu', (e) => e.preventDefault());
+  // 始めるときに全画面・横向きに(できる端末だけ。できなくても遊べる)
+  window.__goFull = () => { try { const d = document.documentElement; const p = d.requestFullscreen && !document.fullscreenElement ? d.requestFullscreen() : null; const lock = () => { try { const q = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (q && q.catch) q.catch(() => {}); } catch (e2) { /* 無視 */ } }; if (p && p.then) p.then(lock, () => {}); else lock(); } catch (e) { /* 無視 */ } };
+}
+function touchReset() { tch.lx = tch.ly = 0; tch.ff = false; tch.ids.clear(); if (TOUCH) { $('stick').hidden = true; document.querySelectorAll('.down').forEach((el) => el.classList.remove('down')); } }
 
 function pollPad(dt) {
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -268,6 +338,7 @@ function openLobby() {
   drawLobby();
 }
 function joinRoom() {
+  if (window.__goFull) window.__goFull();
   let code = $('lbCode').value.trim().toLowerCase().slice(0, 16);
   if (!code) code = String(100000 + Math.floor(Math.random() * 900000)); // 空なら、6けたの合言葉を作る
   $('lbCode').value = code; $('lbCode').blur();
@@ -311,7 +382,7 @@ function drawLobby() {
   $('lbNote').hidden = !note; $('lbNote').textContent = note;
 }
 function startNetMatch(c, seat) {
-  ME = seat; menu = false; netMsg = '';
+  ME = seat; menu = false; netMsg = ''; touchReset();
   state = createMatch({ seed: c.seed, difficulty: c.diff, humans: c.seats.map((_, i) => i), els: Object.fromEntries(c.els.map((e, i) => [i, e])) });
   runner = createRunner(net, C.DT);
   buildMatchHud(state);
@@ -476,6 +547,7 @@ function bookCamera(camera) {
 }
 function newDemo() { demo = createMatch({ seed: (Math.random() * 1e9) | 0, difficulty: 'normal', humans: [] }); view.onEvent({ t: 'round' }, demo); snapPrev(demo); }
 function startMatch() {
+  touchReset(); if (window.__goFull) window.__goFull();
   if (net) { net.leave(); net = null; runner = null; } ME = 0; menu = false;
   audio.init();
   audio.play('ui_ok');
@@ -498,11 +570,11 @@ function buildMatchHud(s) {
 function setPaused(p) {
   if (scene !== 'play') return;
   if (net) { // マルチプレイ: 試合は止めず、メニューだけ開く(開いている間は操作しない)
-    menu = p; show('pause', p);
+    menu = p; show('pause', p); if (p) touchReset();
     if (p) { if (document.exitPointerLock && cam.locked) document.exitPointerLock(); inp.fire = false; inp.spec = false; } else lockPointer();
     return;
   }
-  paused = p; show('pause', p);
+  paused = p; show('pause', p); if (p) touchReset();
   if (p) { if (document.exitPointerLock && cam.locked) document.exitPointerLock(); inp.fire = false; inp.spec = false; }
   else { lockPointer(); lastNow = performance.now(); }
 }
@@ -536,7 +608,7 @@ let pickKey = '';
 function drawHud(s, dt) {
   { // 手の届く杖があれば、F と、その杖の3つの技を出す
     const me = s.ents[ME], st = me.alive && s.phase === 'fight' ? staffNear(s, me) : null, key = st ? st.id + ':' + st.els.join('') : '';
-    if (key !== pickKey) { pickKey = key; const el = $('pickup'); if (st) { const sk = skillsOf(st.els[0], st.els[1], st.els[2]); el.innerHTML = '<kbd>F</kbd>' + [sk.atk, sk.mov, sk.spc].map((k) => `<span class="si" style="--sc:${hex(SPELL_COL[k])}">${icon(k)}</span>`).join(''); } show('pickup', !!st); }
+    if (key !== pickKey) { pickKey = key; const el = $('pickup'); if (st) { const sk = skillsOf(st.els[0], st.els[1], st.els[2]); el.innerHTML = (TOUCH ? '持ち替え ' : '<kbd>F</kbd>') + [sk.atk, sk.mov, sk.spc].map((k) => `<span class="si" style="--sc:${hex(SPELL_COL[k])}">${icon(k)}</span>`).join(''); } show('pickup', !!st); }
   }
   { const me = s.ents[ME], cr = $('cross'), c = me.state === 'charge' ? Math.min(1, me.chT / C.CHARGE_T) : 0; cr.style.setProperty('--ch', c.toFixed(3)); cr.classList.toggle('full', !!me.pow); cr.classList.toggle('chg', me.state === 'charge'); } // 照準のまわりに溜めの輪
   const me = s.ents[ME];
@@ -700,8 +772,8 @@ function playerInput(s, dt) {
       if (b && bd < C.PICK_R - 0.3) a.pick = true; else if (b && bd < 16) { a.mx = (b.x - e.x) / bd; a.mz = (b.z - e.z) / bd; }
     }
     return a; } // 確認用: #autopilot-els11-chg で、毎回溜めきってから放つ
-  const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - pad.ly;
-  const str = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + pad.lx;
+  const fwd = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - pad.ly - tch.ly;
+  const str = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + pad.lx + tch.lx;
   const fx = Math.cos(cam.yaw), fz = Math.sin(cam.yaw);
   o.mx = fx * fwd - fz * str; o.mz = fz * fwd + fx * str;
   // 画面中央の線をたどり、最初に当たる相手・地面・段の壁を狙う(高さも渡す)
@@ -717,7 +789,7 @@ function playerInput(s, dt) {
     const q = ((en.x - cam.cx) * dx + (en.z - cam.cz) * dz) / (cp * cp || 1e-6);
     if (q < 1 || q > t + 0.5) continue;
     const y = cam.cy + dy * q;
-    if (Math.hypot(cam.cx + dx * q - en.x, cam.cz + dz * q - en.z) < 0.95 && y > en.y - 0.2 && y < en.y + 2.7) { t = q; ay = clamp(y, en.y + 0.5, en.y + 2.0); }
+    if (Math.hypot(cam.cx + dx * q - en.x, cam.cz + dz * q - en.z) < (TOUCH ? 1.7 + q * 0.03 : 0.95) && y > en.y - (TOUCH ? 1.2 : 0.2) && y < en.y + (TOUCH ? 3.6 : 2.7)) { t = q; ay = clamp(y, en.y + 0.5, en.y + 2.0); }
   }
   let ax = cam.cx + dx * t - e.x, az = cam.cz + dz * t - e.z;
   if (ax * fx + az * fz < 1.5) { ax = fx * 4; az = fz * 4; ay = null; }
@@ -743,7 +815,7 @@ function updateCamera(s, dt, now) {
     if (me.alive && !AUTO) {
       cam.yaw += inp.mdx * 0.0024 + pad.rx * 2.8 * dt + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 2.2 * dt;
       cam.pitch -= inp.mdy * 0.0020 + pad.ry * 1.8 * dt;
-      if (!cam.locked && !pad.rx) { // 視点を固定できないとき: 画面の端で回す
+      if (!cam.locked && !pad.rx && !TOUCH) { // 視点を固定できないとき: 画面の端で回す
         const ex = (inp.mx - 0.5) * 2; if (Math.abs(ex) > 0.55) cam.yaw += Math.sign(ex) * (Math.abs(ex) - 0.55) * 5.5 * dt;
         cam.pitch += ((-0.5 * (inp.my - 0.35)) - cam.pitch) * (1 - Math.exp(-6 * dt));
       }
@@ -800,6 +872,8 @@ function tick(s, getInput) {
 let lastFrameAt = 0, lastDrawAt = 0, lastSyncAt = 0;
 // 画質の自動調整(第18版): 遅い端末では、解像度 → 影 → 光の後処理 の順に軽くする。速さが戻れば、2回までは元に戻す
 let qLevel = 0, qLow = 0, qHigh = 0, qUps = 0, fpsEma = 60, showDbg = false;
+if (TOUCH) { $('tJump').hidden = false; $('tPause').hidden = false; }
+if (TOUCH && !view.software) { qLevel = 1; view.setQuality(1); } // スマホは一段軽い画質から(速ければ自動で上がる)
 if (view.software) { qLevel = 3; qUps = 9; view.setQuality(3); $('gpuNote').hidden = false; } // CPUで描いているブラウザ: 最初からいちばん軽く(上げ直さない)
 function autoQuality(rd) {
   if (rd <= 0 || rd > 0.4 || (state && state.phase === 'countdown')) return; // 始まってすぐの引っかかりは数えない
@@ -822,7 +896,7 @@ function runFrame(now, maxDt, maxSteps, noStop, noDraw) {
     if (scene === 'play' && net) netFrame(dt);
     else if (scene === 'play' && !paused) {
       const me = s.ents[ME];
-      if (!me.alive && s.phase === 'fight') timeScale = (keys.has('Space') || pad.fire) ? 8 : 2; // (マルチプレイでは早送りしない)
+      if (!me.alive && s.phase === 'fight') timeScale = (keys.has('Space') || pad.fire || tch.ff) ? 8 : 2; // (マルチプレイでは早送りしない)
       slow += (1 - slow) * (1 - Math.exp(-3.2 * dt));
       if (now >= hitStopUntil || noStop) acc += dt * timeScale * slow * (window.__speed || 1);
       let n = 0;
