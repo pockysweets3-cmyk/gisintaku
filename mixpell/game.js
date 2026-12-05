@@ -1,7 +1,7 @@
 // game.js — 入力・カメラ・手応え・HUD・画面遷移。
 import * as THREE from 'three';
 import { C, SPELLS, PROP, NUM_EL, createMatch, step, neutralInput, autopilotInput, grabTarget, groundAt, skillsOf, staffNear, ultOf, DEFAULT_ELS, POW, ATK_KEYS, MOVE_KEYS, SPC_KEYS, SPELL_KEYS } from './logic.js';
-import { createView, ELCOL, SPELL_COL, MAGE_COL } from './view.js';
+import { createView, ELCOL, SPELL_COL, MAGE_COL, IMP_COL } from './view.js';
 import { createAudio } from './audio.js';
 import { createSession, createRunner, localTransport, p2pTransport, P2P_URL, packInput, hashState, GROUP } from './net.js';
 
@@ -479,9 +479,9 @@ Object.assign(DESC, { // 第21版: 属性ごとの違いをはっきりさせた
   aF: '当たると大きく爆発する火の玉。まわりの相手も巻きこみ、燃やす。', aI: '速い氷の槍。当たった相手の足を長く鈍らせる。',
   aL: '一瞬で届く雷。当たった相手から近くの相手へ次々に伝い、魔物もまとめて焼く。', aE: '遅くて重い岩。相手を大きく吹き飛ばして一瞬止め、建物をよく壊す。',
   aG: '当たった相手を手前へ強く引き寄せ、足を鈍らせる。', aD: '壁や障害物をすり抜けて飛ぶ影の弾。与えたダメージの一部を吸う。', aP: '相手を追いかけて曲がる葉。当たると毒。',
-  aB: '小さな魔物を出す。相手を追いかけてかみつく。3体まで。長押しで2体。倒されると消える。', aS: '目の前を横に切り裂く。届く相手・物すべてに当たる。射程は短い。',
+  aB: '小さな魔物を出す。相手を追いかけてかみつく。赤・青・黄の3体まで。3体いるときに使うと、手もとへ呼びなおす(体力はそのまま)。倒された1体ごとに待ち時間。長押しで2体。', aS: '目の前を横に切り裂く。届く相手・物すべてに当たる。射程は短い。',
   mB: '飛びかかり、着地でまわりにかみつく。', mS: '一瞬で駆け抜け、通り道の相手を斬る。',
-  sB: '大きな魔物を1体出す。体力が多く、近づいた相手を重い一撃で殴る。待ち時間は、魔物が倒れてから数え始める。', sS: '刃を構える。その間は自分の技の威力が1.2倍になり、当てた相手に裂傷(じわじわ減る)。',
+  sB: '大きな魔物を1体出す。体力が多く、近づいた相手を重い一撃で殴る。生きている間に使うと手もとへ呼びなおす(体力はそのまま)。待ち時間は、倒されてから。', sS: '刃を構える。その間は自分の技の威力が1.2倍になり、当てた相手に裂傷(じわじわ減る)。',
   zC: '竜化の間の攻撃。炎の息を前へ吐く。遠くまで届き、当てた相手が燃える。', zR: '竜化の間の特殊。咆哮でまわりの相手を吹き飛ばし、しびれさせる。',
   BB: '大きな魔物を呼び出す。', SS: '目の前を十文字に大きく切り裂く。', BS: '裂傷を負わせる使い魔を3体出す。',
 });
@@ -674,6 +674,11 @@ function drawHud(s, dt) {
   const holding = me.held >= 0, okA = holding || me.mana >= SPELLS[me.atk].cost, okS = holding || (me.mana >= SPELLS[me.spc].cost && me.spcCd <= 0);
   $('mp').lastElementChild.style.left = ((holding ? 0 : SPELLS[me.spc].cost) / C.MANA * 100) + '%'; // 特殊に要る魔力の目印
   if (holding !== lastHold) { lastHold = holding; $('sl_a').querySelector('.si').innerHTML = icon(holding ? 'TH' : me.atk); } // つかんでいる間は、攻撃 = 投げる
+  { // 使い魔の3つの枠: 色つき = 出ている / 白 = 出せる / 暗い = 待ち時間
+    let el = $('sl_a').querySelector('.imps'); const show = me.atk === 'aB' && !holding;
+    if (show && !el) { el = document.createElement('i'); el.className = 'imps'; el.innerHTML = '<b></b><b></b><b></b>'; $('sl_a').appendChild(el); }
+    if (el) { el.hidden = !show; if (show) for (let k = 0; k < 3; k++) { const d = el.children[k], st = me.impUp[k] ? hex(IMP_COL[k]) : me.impCd[k] > 0 ? 'rgba(43,33,53,.45)' : '#fff'; if (d.dataset.s !== st) { d.dataset.s = st; d.style.background = st; } } }
+  }
   $('sl_a').classList.toggle('no', !okA); $('sl_s').classList.toggle('no', !okS);
   $('sl_s').querySelector('.cdv').style.height = (holding ? 0 : me.spcCd / SPELLS[me.spc].cd * 100) + '%';
   { const u = me.ult / C.ULT_MAX, el = $('sl_u'); el.querySelector('.cdv').style.height = ((1 - u) * 100) + '%'; el.classList.toggle('full', u >= 1); el.classList.toggle('act', me.state === 'ult'); } // 必殺技のゲージ

@@ -27,6 +27,7 @@ const TRAIL = { aG: [0x8f7bff, 0xffffff], aD: [0xc04fd0, 0x5a2a8a], aP: [0x8fd85
 const DOTC = { aP: 0x8fd85a, WP: 0xc8d85a, DP: 0xc04fd0, DD: 0xa070c8, PP: 0x6fbe4a, GG: 0x8f7bff };
 const ZONEC = { tornado: 0xb8f5d0, storm: 0xfff07a, blizzard: 0xcdefff, hole: 0x8f7bff, abyss: 0xa070c8, thorns: 0x6fbe4a, blaze: 0xffa23a, mist: 0x9a8fb0 };
 const METC = { FL: 0xff5a2a, FG: 0xff5a2a, IG: 0x9fd8ff, GD: 0x9080e0 };
+export const IMP_COL = [0xff5a4a, 0x4aa8ff, 0xffd34a]; // 使い魔の3つの枠の色
 export const MAGE_COL = [0x2fbf7a, 0xd94f9a, 0x2f66d8, 0x4a4f5e];
 
 export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
@@ -881,6 +882,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
   const boulderMat = new THREE.MeshLambertMaterial({ color: 0x7d6a58, flatShading: true }), crateMat = new THREE.MeshLambertMaterial({ map: texCrate });
   const golemIce = iceMat, golemRock = new THREE.MeshLambertMaterial({ color: 0x5d6470, flatShading: true });
   const eyeGlow = new THREE.MeshBasicMaterial({ color: 0x7ff0ff });
+  const impSlotMat = IMP_COL.map((c) => new THREE.MeshLambertMaterial({ color: c, flatShading: true }));
   const impMat = new THREE.MeshLambertMaterial({ color: 0x9a3f5a, flatShading: true }), ogreMat = new THREE.MeshLambertMaterial({ color: 0x7c4a36, flatShading: true }), monDark = new THREE.MeshLambertMaterial({ color: 0x3a2230, flatShading: true }), hornMat = new THREE.MeshLambertMaterial({ color: 0xf2e6c8, flatShading: true }), monEye = new THREE.MeshBasicMaterial({ color: 0xffd34a });
   const barrelGeo = new THREE.CylinderGeometry(0.5, 0.5, 1.1, 12), barrelMat = new THREE.MeshLambertMaterial({ color: 0xd0452e }), barrelBand = new THREE.MeshLambertMaterial({ color: 0xf2c230 });
   function makeProp(p) {
@@ -915,7 +917,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     }
     else if (p.kind === 'imp' || p.kind === 'ogre') { // 使い魔(小さく素早い)・大獣(大きく重い): 角のある二本足の魔物。首輪が持ち主の色
       const big = p.kind === 'ogre', rig = new THREE.Group(); rig.scale.setScalar(big ? 1.25 : 0.5); g.add(rig);
-      const skinM = big ? ogreMat : impMat;
+      const skinM = big ? ogreMat : p.slot >= 0 ? impSlotMat[p.slot] : impMat; // 使い魔は枠ごとに色ちがい(赤・青・黄)
       add(box, monDark, 0.35, 0.35, 0, 0.4, 0.7, 0.46, rig); add(box, monDark, -0.35, 0.35, 0, 0.4, 0.7, 0.46, rig);
       o.body = new THREE.Group(); rig.add(o.body);
       add(ico, skinM, 0, 1.25, 0, 0.92, 0.82, 0.7, o.body); add(ico, skinM, 0, 2.08, 0.1, 0.56, 0.5, 0.52, o.body);
