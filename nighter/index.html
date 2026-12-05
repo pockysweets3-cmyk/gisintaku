@@ -14,11 +14,11 @@
 <meta name="theme-color" content="#0a1022">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Zen+Kaku+Gothic+New:wght@500;700;900&display=swap" rel="stylesheet">
 <style>
 /* 方針: ナイターの電光掲示板。濃紺の板にアンバーの発光文字、角は小さく、影なし */
 :root{--night:#0a1022;--board:#0d1530;--line:#27325a;--ink:#f4f1e6;--dim:#8b93ab;--amber:#ffb627;--red:#ff4d3d;--green:#3ddc84;--blue:#53b7ff;--grass:#1f8a4c;
---led:"DotGothic16","Zen Kaku Gothic New",sans-serif;--body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;--disp:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;--logo:"Dela Gothic One","Zen Kaku Gothic New",sans-serif}
+--led:"DotGothic16","Zen Kaku Gothic New",sans-serif;--body:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;--disp:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif;--logo:"Zen Kaku Gothic New","Hiragino Sans","Noto Sans JP",sans-serif}
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;overflow:hidden;background:var(--night);color:var(--ink);font-family:var(--body);font-weight:700;font-size:15px;line-height:1.35;user-select:none;-webkit-user-select:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -152,7 +152,7 @@ body.touch .db kbd,body.touch .rc kbd{display:none}
 .coin{font-family:var(--led);font-weight:400;color:var(--amber)}.coin::before{content:"◎";margin-right:3px}
 /* タイトル */
 .title{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:0 20px 12vh;gap:26px;text-align:center}
-.logo{font-family:var(--logo);font-size:clamp(44px,11vw,120px);line-height:1.05;color:var(--amber);-webkit-text-stroke:.07em var(--night);paint-order:stroke fill;letter-spacing:.06em}
+.logo{font-family:var(--logo);font-weight:900;font-size:clamp(44px,11vw,116px);line-height:1.08;color:var(--amber);-webkit-text-stroke:.06em var(--night);paint-order:stroke fill;letter-spacing:.04em}
 .logo span{display:block;font-family:var(--body);font-weight:900;color:var(--ink);font-size:.3em;letter-spacing:.3em;margin-bottom:.4em;-webkit-text-stroke:.25em var(--night)}
 /* ホーム */
 .top{display:flex;align-items:center;gap:14px;padding:12px 16px;font-family:var(--led);font-weight:400}
