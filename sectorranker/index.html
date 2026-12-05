@@ -2,6 +2,13 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="SECTOR RANKER">
+<meta name="theme-color" content="#0a1726">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>SECTOR RANKER</title>
 <style>
@@ -2096,13 +2103,17 @@ function netQuitMatch(){if(!NET.inMatch)return;NET.inMatch=false;
 
 
 // 全画面ボタン(v41): メニューと一時停止のときだけ右上に出す。全画面に対応しないブラウザ(iPhone など)では出さない
-(()=>{const de=document.documentElement,can=document.fullscreenEnabled||document.webkitFullscreenEnabled;if(!can)return;
- const st=document.createElement('style');st.textContent='#fsb{position:fixed;top:calc(10px + var(--st,0px));right:calc(12px + var(--sr,0px));z-index:60;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid rgba(87,214,255,.45);background:rgba(8,16,28,.7);color:#eaf6ff;cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}#fsb:hover{border-color:#57d6ff;color:#57d6ff}#fsb:focus-visible{outline:2px solid #57d6ff;outline-offset:2px}#fsb svg{width:20px;height:20px}#fsb.hide{display:none}';document.head.appendChild(st);
+(()=>{const de=document.documentElement,can=document.fullscreenEnabled||document.webkitFullscreenEnabled;
+ const app=navigator.standalone||matchMedia('(display-mode: fullscreen)').matches||matchMedia('(display-mode: standalone)').matches;
+ const ios=/iPhone|iPod/.test(navigator.userAgent)||(/iPad|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1&&!can);
+ if(app||(!can&&!ios))return;
+ const st=document.createElement('style');st.textContent='#fsb{position:fixed;top:calc(10px + var(--st,0px));right:calc(12px + var(--sr,0px));z-index:60;width:44px;height:44px;display:grid;place-items:center;padding:0;border:1px solid rgba(87,214,255,.45);background:rgba(8,16,28,.7);color:#eaf6ff;cursor:pointer;clip-path:polygon(8px 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%,0 8px)}#fsb:hover{border-color:#57d6ff;color:#57d6ff}#fsb:focus-visible{outline:2px solid #57d6ff;outline-offset:2px}#fsb svg{width:20px;height:20px}#fsb.hide{display:none}#fsg{position:fixed;inset:0;z-index:61;display:grid;place-items:center;background:rgba(4,10,18,.72)}#fsg.hide{display:none}#fsg div{width:min(340px,86vw);padding:20px 22px;background:#0a1726;border:1px solid rgba(87,214,255,.45);color:#eaf6ff;font-size:16px;line-height:1.7}#fsg ol{margin:0 0 14px;padding-left:1.3em}#fsg b{color:#57d6ff}#fsg button{width:100%;min-height:44px;border:0;background:#57d6ff;color:#0a1726;font:inherit;font-weight:700}';document.head.appendChild(st);
  const b=document.createElement('button');b.id='fsb';b.type='button';document.body.appendChild(b);
  const isFs=()=>!!(document.fullscreenElement||document.webkitFullscreenElement);
  const ON='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 7V2h5M13 2h5v5M18 13v5h-5M7 18H2v-5"/></svg>',OFF='<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 2v5H2M18 7h-5V2M13 18v-5h5M2 13h5v5"/></svg>';
  const draw=()=>{const f=isFs();b.innerHTML=f?OFF:ON;b.setAttribute('aria-label',f?'全画面を終える':'全画面');b.title=f?'全画面を終える':'全画面';};draw();
- b.onclick=e=>{e.stopPropagation();try{if(isFs())(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{const p=(de.requestFullscreen||de.webkitRequestFullscreen).call(de,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}}catch(x){}};
+ let g=null;const guide=()=>{if(!g){g=document.createElement('div');g.id='fsg';g.innerHTML='<div><ol><li>Safari の <b>共有</b> ボタン</li><li><b>ホーム画面に追加</b></li><li>ホーム画面のアイコンから開く</li></ol><button type="button">閉じる</button></div>';g.onclick=e=>{if(e.target===g||e.target.tagName==='BUTTON')g.classList.add('hide');};document.body.appendChild(g);}g.classList.remove('hide');};
+ b.onclick=e=>{e.stopPropagation();if(!can){guide();return;}try{if(isFs())(document.exitFullscreen||document.webkitExitFullscreen).call(document);else{const p=(de.requestFullscreen||de.webkitRequestFullscreen).call(de,{navigationUI:'hide'});if(p&&p.catch)p.catch(()=>{});}}catch(x){}};
  document.addEventListener('fullscreenchange',draw);document.addEventListener('webkitfullscreenchange',draw);
  let last=null;setInterval(()=>{const v=!!(MENU||PAUSED);if(v!==last){last=v;b.classList.toggle('hide',!v);}},200);})();
 setMode(coarse?'mobile':'pc');showStart();requestAnimationFrame(loop);
