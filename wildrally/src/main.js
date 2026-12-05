@@ -512,14 +512,13 @@ addEventListener('blur', () => keys.clear());
 document.addEventListener('visibilitychange', () => { if (document.hidden) { keys.clear(); if (G.mode !== 'menu' && !G.paused) togglePause(); } });
 
 const TOUCH_PACE = 0.66;
-// touch: floating stick (anywhere in the left zone becomes the center), buttons keep their pointer
+// touch: the stick stays where it is drawn (bottom left); the rest of the screen is the flick area
 const touch = { x: 0, y: 0, id: null, cx: 0, cy: 0 };
 const zone = $('stickZone'), stick = $('stick'), knob = stick.querySelector('i');
 zone.addEventListener('pointerdown', (e) => {
-  touch.id = e.pointerId; zone.setPointerCapture(e.pointerId); snd.init();
+  touch.id = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (_) {} snd.init();
   const r = zone.getBoundingClientRect();
-  touch.cx = e.clientX; touch.cy = e.clientY;
-  stick.style.left = (e.clientX - r.left) + 'px'; stick.style.top = (e.clientY - r.top) + 'px';
+  const sr = stick.getBoundingClientRect(); touch.cx = sr.left + sr.width / 2; touch.cy = sr.top + sr.height / 2; // fixed centre
   moveStick(e);
 });
 zone.addEventListener('pointermove', (e) => { if (e.pointerId === touch.id) moveStick(e); });
@@ -554,9 +553,9 @@ document.querySelectorAll('#pad button').forEach((b) => {
 });
 function clearTouchAim() { touchAim.on = false; touchAim.ax = touchAim.az = 0; }
 
-// touch: the right half of the screen is one flick area. Putting the thumb down starts the swing (it charges
+// touch: everywhere but the stick is one flick area. Putting a finger down starts the swing (it charges
 // while held); the flick on release picks the shot and where it goes:
-//   up = topspin, fast up = flat (a smash on the star), down = slice, short down = drop, tap = lob;
+//   tap = flat (a smash on the star), up = topspin, fast up = lob, down = slice, short down = drop;
 //   left/right of the flick = side of the court, length of an upward flick = depth.
 const FLICK_COL = { top: 'var(--top)', flat: 'var(--flat)', slice: 'var(--slice)', drop: '#46e0c2', lob: 'var(--lob)' };
 const flick = { id: null, sx: 0, sy: 0, t0: 0, trail: [] };
@@ -568,15 +567,15 @@ function flickSpeed(x, y, now) {
 function flickRead(dx, dy, v) {
   const d = Math.hypot(dx, dy);
   let type, az;
-  if (d < 18) { type = 'lob'; az = 0.55; }
-  else if (dy < 0) { type = v > 1.15 ? 'flat' : 'top'; az = clamp(-dy / 110 * 2 - 1, -0.6, 1); }
+  if (d < 18) { type = 'flat'; az = 0.55; }
+  else if (dy < 0) { type = v > 1.6 ? 'lob' : 'top'; az = clamp(-dy / 110 * 2 - 1, -0.6, 1); }
   else { type = dy < 75 ? 'drop' : 'slice'; az = type === 'drop' ? -1 : 0.25; }
   return { type, ax: clamp(dx / 90, -1, 1), az };
 }
 function flickShow(e, r) {
   const dot = $('flickDot'), zr = $('flickZone').getBoundingClientRect();
   dot.style.left = (flick.sx - zr.left) + 'px'; dot.style.top = (flick.sy - zr.top) + 'px';
-  dot.style.setProperty('--fc', FLICK_COL[r ? r.type : 'top']);
+  dot.style.setProperty('--fc', FLICK_COL[r ? r.type : 'flat']);
   let bar = dot.querySelector('b'); if (!bar) { bar = document.createElement('b'); dot.appendChild(bar); }
   if (e) { const dx = e.clientX - flick.sx, dy = e.clientY - flick.sy; bar.style.width = Math.min(90, Math.hypot(dx, dy)) + 'px'; bar.style.left = '32px'; bar.style.transform = `translate(-32px,0) rotate(${Math.atan2(dy, dx)}rad)`; }
   else bar.style.width = '0px';
@@ -587,7 +586,7 @@ function setShot(p, type) { // the flick decides the shot after the thumb went d
 }
 function applyShot(p, type) {
   if (G.mode !== 'rally' || !ballIncomingTo(p)) return;
-  if (!p.prep) pressButton(p, 'A');
+  if (!p.prep) pressButton(p, 'Y');
   if (!p.prep) return;
   p.prep.type = type === 'flat' && starReady(p) ? 'star' : type;
 }
@@ -601,7 +600,7 @@ function applyShot(p, type) {
     Object.assign(flick, { id: e.pointerId, sx: e.clientX, sy: e.clientY, t0: performance.now(), trail: [] });
     Object.assign(touchAim, { id: e.pointerId, sx: e.clientX, sy: e.clientY, on: false });
     dot.classList.add('on'); flickShow(null, null);
-    const p = G.players[0]; if (p && !G.autoplay) pressButton(p, 'A'); // serve: toss / hit. rally: start the swing
+    const p = G.players[0]; if (p && !G.autoplay) pressButton(p, 'Y'); // serve: toss / hit. rally: start the swing (a flat until the flick says otherwise)
   });
   fz.addEventListener('pointermove', (e) => {
     if (e.pointerId !== flick.id) return;

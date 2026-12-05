@@ -232,18 +232,19 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
 
 /* ---------- touch ---------- */
 #touch{position:absolute;inset:0;pointer-events:none}
-#stickZone{position:absolute;left:0;bottom:0;width:50%;height:60%;pointer-events:auto}
-#stick{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:rgba(243,239,226,.08);border:2px solid rgba(243,239,226,.25);left:20%;top:62%}
+#stickZone{position:absolute;left:max(8px,env(safe-area-inset-left));bottom:max(8px,env(safe-area-inset-bottom));width:184px;height:184px;pointer-events:auto;touch-action:none;z-index:2}
+#tops{z-index:6}
+#pad{z-index:3}
+#stick{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:rgba(243,239,226,.08);border:2px solid rgba(243,239,226,.25);left:50%;top:50%}
 #stick i{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:rgba(243,239,226,.75)}
-#flickZone{position:absolute;right:0;bottom:0;width:52%;height:64%;pointer-events:auto;touch-action:none}
+#flickZone{position:absolute;inset:0;pointer-events:auto;touch-action:none;z-index:1}
 #flickDot{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:3px solid var(--fc,var(--top));background:color-mix(in srgb,var(--fc,var(--top)) 22%,transparent);opacity:0;transition:opacity .12s,transform .12s;pointer-events:none}
 #flickDot.on{opacity:1}
-#flickHint{position:absolute;left:50%;top:52%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 62px 9px 14px;border-radius:14px;background:rgba(12,22,44,.42);opacity:.85;pointer-events:none;transition:opacity .5s;font:800 12px/1 var(--body);text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
+#flickHint{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 84px);display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 14px;border-radius:14px;background:rgba(12,22,44,.42);opacity:.85;pointer-events:none;transition:opacity .5s;font:800 12px/1 var(--body);text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
 #flickHint b{color:var(--c)}
 #flickHint small{font-size:10px;color:var(--chalk);font-weight:600}
-#flickHint span{position:relative;display:block;width:38px;height:38px;margin:4px 0}
-#flickHint i{position:absolute;inset:0;border-radius:50%;border:2px dashed var(--chalk);opacity:.8}
-#flickHint span b{position:absolute;left:46px;top:50%;transform:translateY(-50%)}
+#flickHint span{display:flex;align-items:center;gap:8px;margin:4px 0}
+#flickHint i{width:34px;height:34px;flex:none;border-radius:50%;border:2px dashed var(--chalk);opacity:.8}
 #flickHint.gone{opacity:0}
 #flickDot b{position:absolute;left:50%;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--fc,var(--top));transform-origin:0 50%}
 #pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,var(--pb));grid-template-rows:repeat(3,var(--pb));grid-template-areas:"fx lob ." "flat . top" "x slice .";gap:4px;pointer-events:auto;--pb:min(20vw,76px,17vh)}
@@ -291,7 +292,8 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   #pad [data-b=X]{pointer-events:auto}
   #pad button{opacity:.9;font-size:11px}
   #pad button svg{width:28px;height:15px}
-  #stick{width:112px;height:112px;margin:-56px 0 0 -56px;top:70%}
+  #stick{width:112px;height:112px;margin:-56px 0 0 -56px}
+  #stickZone{width:150px;height:150px}
   #stick i{left:33px;top:33px;width:46px;height:46px}}
 @media (pointer:coarse) and (max-height:520px){
   body.play #score{transform:scale(.58)}
@@ -300,7 +302,7 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   body.play #st1{top:50px}
   body.play #rally{top:100px;transform:scale(.7)}
   #pad{--pb:min(13vw,58px,19vh)}
-  #flickZone{width:46%;height:78%}}
+}
 @media (prefers-reduced-motion:reduce){#pop{animation:none}#logo .ballico,.fv.ready span:first-of-type i,#pad.fever [data-b=X],.hp.low i{animation:none}#callout{transition:opacity .15s}}
 </style>
 </head>
@@ -412,7 +414,7 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
 
 <div id="touch" class="hidden">
   <div id="stickZone"><div id="stick"><i></i></div></div>
-  <div id="flickZone"><div id="flickHint"><b style="--c:var(--flat)">フラット <small>速く↑</small></b><b style="--c:var(--top)">トップ ↑</b><span><i></i><b style="--c:var(--lob)">ロブ <small>タップ</small></b></span><b style="--c:#46e0c2">ドロップ <small>短く↓</small></b><b style="--c:var(--slice)">スライス ↓</b></div><i id="flickDot"></i></div>
+  <div id="flickZone"><div id="flickHint"><b style="--c:var(--lob)">ロブ <small>速く↑</small></b><b style="--c:var(--top)">トップ ↑</b><span><i></i><b style="--c:var(--flat)">フラット <small>タップ</small></b></span><b style="--c:#46e0c2">ドロップ <small>短く↓</small></b><b style="--c:var(--slice)">スライス ↓</b></div><i id="flickDot"></i></div>
   <div id="pad">
     <button data-b="X"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>必殺</button>
     <button data-b="A"><svg viewBox="0 0 40 20"><path d="M3 17C12 0 26 0 37 15"/></svg>トップ</button>
@@ -423,6 +425,6 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   </div>
 </div>
 
-<script type="module" src="./src/main.js?v=20261205i"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
+<script type="module" src="./src/main.js?v=20261205j"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
 </body>
 </html>
