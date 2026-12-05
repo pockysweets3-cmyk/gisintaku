@@ -15,7 +15,8 @@ import { RGBELoader } from '../vendor/jsm/loaders/RGBELoader.js';
 import { STYLE, setupStyle, restyle } from './looks.js';
 import { initFx, fx as playFxRaw, updateFx } from './fx.js';
 import * as N from './net.js';
-import { buildStadium, buildCrowd } from './stage.js';
+import { buildStadium, buildCrowd, buildHouse } from './stage.js';
+const STAGE = new URLSearchParams(location.search).get('stage') === 'stadium' ? 'stadium' : 'house'; // the living room by default; ?stage=stadium for the old bowl
 import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { MOVES, initHissatsu, fireMove as fireMoveRaw, updateHissatsu, ballHidden, heavyReturnFx as heavyReturnFxRaw, clearHissatsu as clearHissatsuRaw, wildCut, spBase } from './hissatsu.js';
 import { initGuide, openGuide, guideOpen, guideKey } from './guide.js';
@@ -206,7 +207,7 @@ function buildCourt(surfId) {
   // Poly Haven scans (when loaded): grass for the park, the court material's relief and gloss under our colours
   const T = PHTEX, rep = (t, n) => { if (!t) return null; const c = t.clone(); c.repeat.set(n, n); c.needsUpdate = true; return c; };
   const courtKey = surfId === 'clay' ? 'clay' : surfId === 'grass' ? 'grass' : 'hard';
-  plane(120, 140, 0x5c8f4a, -0.01, T.grass_nor ? { normalMap: rep(T.grass_nor, 40), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1 } : {});
+  if (STAGE === 'stadium') plane(120, 140, 0x5c8f4a, -0.01, T.grass_nor ? { normalMap: rep(T.grass_nor, 40), normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1 } : {});
   plane(2 * COURT.DHW + 8, 2 * COURT.HL + 13, 0xffffff, 0.0, { map: surroundTexture(sf), roughness: 0.8, ...(T[courtKey + '_nor'] ? { normalMap: rep(T[courtKey + '_nor'], 6), normalScale: new THREE.Vector2(0.6, 0.6) } : {}) });
   plane(2 * COURT.DHW, 2 * COURT.HL, 0xffffff, 0.002, { map: courtTexture(surfId, sf), roughness: surfId === 'hard' ? 0.78 : 0.92,
     ...(T[courtKey + '_nor'] ? { normalMap: rep(T[courtKey + '_nor'], 5), normalScale: new THREE.Vector2(surfId === 'hard' ? 0.35 : 0.7, surfId === 'hard' ? 0.35 : 0.7) } : {}),
@@ -233,9 +234,10 @@ function buildCourt(surfId) {
   net.position.set(0, 0.47, 0); g.add(net);
   const tape = new THREE.Mesh(new THREE.BoxGeometry(netW, 0.07, 0.04), mat(0xffffff)); tape.position.y = 0.95; tape.castShadow = true; g.add(tape);
   for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.08, 8), mat(0x2b2f3a)); post.position.set(s * netW / 2, 0.54, 0); post.castShadow = true; g.add(post); }
-  // anime stadium (stage.js): horseshoe stands, roof, scoreboard, floodlights, umpire chair, benches, trees, hills, clouds
-  const seats = buildStadium(g, COURT, () => R());
-  const fans = QUALITY === 'lite' ? seats.filter((_, i) => i % 2 === 0) : seats; // phones: every other seat
+  // around the court (stage.js): the living room (wooden floor, walls, sofas the spectators sit on, TV, shelves, plants)
+  // or the old anime stadium (stands, roof, scoreboard, floodlights, trees, hills, clouds)
+  const seats = STAGE === 'house' ? buildHouse(g, COURT, () => R()) : buildStadium(g, COURT, () => R());
+  const fans = QUALITY === 'lite' && STAGE !== 'house' ? seats.filter((_, i) => i % 2 === 0) : seats; // phones: every other seat in the stadium
   crowd = buildCrowd(g, fans, QUALITY === 'lite'); crowdBase = fans;
   // solid props (umpire chair, posts, benches, umbrellas, stands) cast shadows onto the ground; flat
   // ground pieces, lines, see-through things and the crowd figures do not
@@ -244,7 +246,8 @@ function buildCourt(surfId) {
     const m = o.material; if (!m || m.transparent || o.geometry.type === 'PlaneGeometry' || o.geometry.type === 'CircleGeometry') return;
     o.castShadow = true;
   });
-  if (QUALITY === 'lite') { g.traverse((o) => { o.castShadow = false; }); mergeStatic(g); }
+  if (QUALITY === 'lite') g.traverse((o) => { o.castShadow = false; });
+  if (QUALITY === 'lite' || STAGE === 'house') mergeStatic(g); // the room has hundreds of small pieces (books, cushions)
   scene.add(g); courtGroup = g;
 }
 // phones: the stadium never moves, so meshes that share a material are joined into one (far fewer draw calls)
@@ -252,9 +255,9 @@ function mergeStatic(g) {
   g.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map();
   g.traverse((o) => {
-    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material.transparent || o.userData.outlineW || o.children.length || o.renderOrder || !o.visible) return;
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material.transparent || o.children.length || o.renderOrder || !o.visible) return;
     const geo = o.geometry; if (geo.morphAttributes && Object.keys(geo.morphAttributes).length) return;
-    const key = o.material.uuid + '|' + o.receiveShadow + '|' + Object.keys(geo.attributes).sort().join(',');
+    const key = o.material.uuid + '|' + o.receiveShadow + '|' + o.castShadow + '|' + (o.userData.outlineW || 0) + '|' + Object.keys(geo.attributes).sort().join(','); // same ink width merges into one hull
     if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(o);
   });
   let before = 0, after = 0;
@@ -264,7 +267,7 @@ function mergeStatic(g) {
     const geos = list.map((o) => { const gg = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); gg.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k in gg.attributes) if (gg.attributes[k].isInterleavedBufferAttribute) return null; gg.groups = []; return gg; });
     if (geos.includes(null)) { after += list.length; continue; }
     const merged = mergeGeometries(geos); if (!merged) { after += list.length; continue; }
-    const m = new THREE.Mesh(merged, list[0].material); m.receiveShadow = list[0].receiveShadow; m.name = 'merged'; g.add(m);
+    const m = new THREE.Mesh(merged, list[0].material); m.receiveShadow = list[0].receiveShadow; m.castShadow = list[0].castShadow; m.name = 'merged'; if (list[0].userData.outlineW) m.userData.outlineW = list[0].userData.outlineW; g.add(m);
     for (const o of list) o.parent.remove(o);
     after++;
   }
