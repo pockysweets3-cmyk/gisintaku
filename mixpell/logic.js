@@ -19,7 +19,7 @@ export const C = {
   // 必殺技(第14版): ゲージが満ちたら撃てる。与えたダメージ・受けたダメージ・時間で溜まる。ラウンドをまたいで持ち越す
   ULT_MAX: 100, ULT_DEAL: 0.4, ULT_TAKE: 0.25, ULT_TIME: 0.4, ULT_WIND: 0.6, ULT_GAP: 0.45, ULT_END: 0.5,
   COUNTDOWN: 3.0, ROUND_END: 3.2,
-  SPAWN_R: 35, BEAST_T: 12, IMP_CD: 8, PICK_R: 2.4, // 出発点は門の外。PICK_R: 落ちている杖に手が届く距離
+  SPAWN_R: 35, BEAST_T: 12, IMP_CD: 6, PICK_R: 2.4, // 出発点は門の外。PICK_R: 落ちている杖に手が届く距離
   LEVEL_H: 2.6, LEVEL_HP: 80, MAX_PROPS: 48,
   HOLD_TIME: 6, THROW_SPEED: 34, SLAM_SPEED: 11,
   LVL: 2.2, STEP_UP: 0.6, GRAV: 30, // 高台1段の高さ、歩いて上がれる段差、落ちる速さ
@@ -180,8 +180,8 @@ export const PROP = {
   spire: { r: 0.8, hp: 45, mass: 2, life: 5, dmg: 18, sdmg: 25, push: 0 },   // 影の檻の柱
   totem: { r: 0.7, hp: 40, mass: 2, life: 9, dmg: 16, sdmg: 20, push: 0 },   // 雷の樹: 近くの相手に雷を落とす
   tree: { r: 1.0, hp: 110, mass: 3, life: 9, dmg: 24, sdmg: 40, push: 0 },   // 癒しの大樹: 近くの持ち主を回復
-  imp: { r: 0.45, hp: 12, mass: 0.6, life: 999, dmg: 8, sdmg: 5, push: 0 },     // 使い魔(小型): 弱いが速い
-  ogre: { r: 1.1, hp: 85, mass: 3, life: 999, dmg: 30, sdmg: 40, push: 0 },    // 大獣(大型): 遅いが硬く、一撃が重い
+  imp: { r: 0.45, hp: 12, mass: 0.6, life: 7, dmg: 8, sdmg: 5, push: 0 },     // 使い魔(小型): 弱いが速い
+  ogre: { r: 1.1, hp: 85, mass: 3, life: 14, dmg: 30, sdmg: 40, push: 0 },    // 大獣(大型): 遅いが硬く、一撃が重い
 };
 // 歩いて殴る魔物(ゴーレム・使い魔・大獣): 速さ、殴るまでの溜め、次までの間、ダメージのもとになる技
 export const MON = { golem: { speed: 4.4, wind: 0.4, cd: 1.3, key: 'IE' }, imp: { speed: 7.4, wind: 0.22, cd: 0.8, key: 'aB' }, ogre: { speed: 4.6, wind: 0.45, cd: 1.4, key: 'sB' } };
@@ -657,11 +657,10 @@ function fire(s, e) {
     }
   } else if (sp.kind === 'summon') {
     // 魔物の呼び出し(第23版)
-    //  使い魔(攻撃): 3つの枠(色ちがい)。空いている枠があれば新しく出す。なければ、生きている使い魔を手もとへ呼びなおす(体力はそのまま)。倒された枠は、それぞれ待ち時間に入る
-    //  大獣(特殊): 1体。生きている間に使うと、手もとへ呼びなおす(体力はそのまま)。倒されてから待ち時間
+    //  使い魔(攻撃): 3つの枠(色ちがい)。空いている枠に1体ずつ出す。時間がたつか倒されると消え、その枠は消えてから待ち時間に入る。呼びなおしはない(第24版)
+    //  大獣(特殊): 1体。時間がたつか倒されると消え、消えてから待ち時間。出ている間は呼べない
     //  必殺技の中の群れ・大獣は別枠で、数秒で消える
     const pet = e.state !== 'ult' && (sp.key === 'aB' || sp.key === 'sB');
-    const recall = (q) => { const hp = q.hp; q.dead = true; s.events.push({ t: 'propBreak', pid: q.id, kind: q.kind, x: q.x, z: q.z, quiet: true }); return hp; };
     const cnt = sp.n ? sp.n : sp.max && sp.pow ? 2 : 1; let p = null, made = 0; // 群れは横に並べて出す。使い魔は溜めると2体
     for (let i = 0; i < cnt; i++) {
       const o = (i - (cnt - 1) / 2) * 1.3, px = e.x + cx * sp.dist - cz * o, pz = e.z + cz * sp.dist + cx * o;
@@ -669,8 +668,8 @@ function fire(s, e) {
       if (pet && sp.key === 'aB') {
         const live = [0, 1, 2].map((k) => s.props.find((q) => !q.dead && q.hp > 0 && q.kind === 'imp' && q.owner === e.id && q.slot === k));
         slot = [0, 1, 2].find((k) => !live[k] && e.impCd[k] <= 0) ?? -1;
-        if (slot < 0) { for (let j = 0; j < 3 && slot < 0; j++) { const k = (e.impNext + j) % 3; if (live[k] && !live[k].fresh) slot = k; } if (slot < 0) break; hp = recall(live[slot]); e.impNext = (slot + 1) % 3; }
-      } else if (pet) { const old = s.props.find((q) => !q.dead && q.hp > 0 && q.kind === 'ogre' && q.owner === e.id && q.pet); if (old) hp = recall(old); }
+        if (slot < 0) break; // 空いている枠がない(出ているか、待ち時間): 出せない。呼びなおしはしない
+      } else if (pet) { if (s.props.some((q) => !q.dead && q.hp > 0 && q.kind === 'ogre' && q.owner === e.id && q.pet)) break; } // 大獣が出ている間は呼べない
       else if (sp.one) for (const q of s.props) if (q.kind === sp.prop && q.owner === e.id) q.hp = 0; // 1人1体
       p = addProp(s, sp.prop, px, pz, e.id);
       if (!p) break;
@@ -1397,10 +1396,10 @@ function updateEnt(s, e, inp) {
   e.ultBuf = inp.ult ? C.CAST_BUF : Math.max(0, e.ultBuf - dt);
   for (let i = 1; i <= NUM_EL; i++) if (e.bt[i] > 0) e.bt[i] = Math.max(0, e.bt[i] - dt);
   e.spcCd = Math.max(0, e.spcCd - dt); e.lockT = Math.max(0, e.lockT - dt);
-  { // 魔物の待ち時間は、倒されてから数える(生きている間は 0 = いつでも呼びなおせる)
+  { // 魔物の待ち時間は、消えてから(倒されるか、時間切れ)数える
     let og = false; const up = [false, false, false];
     for (const q of s.props) { if (q.dead || q.hp <= 0 || q.owner !== e.id) continue; if (q.kind === 'ogre' && q.pet) og = true; else if (q.kind === 'imp' && q.slot >= 0) up[q.slot] = true; }
-    if (e.ogreUp && !og && s.phase === 'fight') e.spcCd = Math.max(e.spcCd, SPELLS.sB.cd);
+    if (e.spc === 'sB' && (og || (e.ogreUp && s.phase === 'fight'))) e.spcCd = SPELLS.sB.cd; // 出ている間は止めておき、消えた時から数える
     e.ogreUp = og;
     for (let k = 0; k < 3; k++) { if (e.impUp[k] && !up[k] && s.phase === 'fight') e.impCd[k] = C.IMP_CD; else if (!up[k]) e.impCd[k] = Math.max(0, e.impCd[k] - dt); e.impUp[k] = up[k]; }
   }
