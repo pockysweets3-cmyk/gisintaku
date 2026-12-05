@@ -10,7 +10,7 @@ const TUNE = { // 手触りの調整値
 };
 const G = {
   mode: 'title', t: 0, raceT: 0, cd: 0, racers: [], player: null, sel: 0, seed: 1, auto: false, timeScale: 1,
-  keys: {}, press: { ability: false, item: false }, axis: { x: 0, y: 0, on: false }, touch: false, fx: [], parts: [], dungs: [], hives: [], meteors: [], waves: [], ices: [],
+  keys: {}, press: { ability: false, item: false }, axis: { x: 0, y: 0, on: false }, touch: false, fx: [], parts: [], dungs: [], hives: [], meteors: [], waves: [], ices: [], sands: [], sandT: 0,
   trauma: 0, flash: 0, banner: null, toast: null, zoneT: 0, ev: [], resultT: 0, startHeld: -1, startPress: -1,
 };
 const rand = (a, b) => a + Math.random() * (b - a);
@@ -21,7 +21,7 @@ const ridX = (r) => (r.state === 'thrown' || r.state === 'foot' ? r.rx : r.x);
 function mkRacer(i, def, isPlayer) {
   return { id: i, def, isPlayer, local: true, owner: -1, net: null, col: hex(def.color), s: 0, x: 0, y: 0, vy: 0, v: 0, al: 0, air: false, onRamp: null,
     state: 'ride', rs: 0, rx: 0, ry: 0, rvs: 0, rvx: 0, rvy: 0, footT: 0, fph: 0, fdir: 1, call: null, wCool: 0, freeT: 0, faceBack: false, animalWash: 0,
-    drift: { on: false, dir: 0, charge: 0, lvl: 0 }, driftPrev: false, boostT: 0, boostPow: 1, spinT: 0, washT: 0, stallT: 0, invT: 0, shieldT: 0, freezeT: 0, padCool: 0, railCool: 0, bumpCool: 0, onIce: false,
+    drift: { on: false, dir: 0, charge: 0, lvl: 0 }, driftPrev: false, boostT: 0, boostPow: 1, spinT: 0, washT: 0, stallT: 0, sandCool: 0, invT: 0, shieldT: 0, freezeT: 0, padCool: 0, railCool: 0, bumpCool: 0, onIce: false,
     gauge: 0, ab: null, item: null, itemRoll: 0, apples: 0, combo: 0, comboT: 0,
     ph: Math.random() * 6, squash: 0, lean: 0, vyaw: 0, slide: 0, steerS: 0, resT: 0, fallT: 0,
     rank: i + 1, fin: false, finT: 0, prog: 0,
@@ -33,9 +33,10 @@ function newRace(sel, seed, auto, ro) { // ro: マルチプレイの並び [{a: 
   G.sel = sel; G.seed = seed; G.auto = !!auto;
   if (!TRK || TRK.seed !== seed) buildTrack(seed);
   for (const ic of G.ices) GFX.free(ic.mesh);
-  G.fx = []; G.parts = []; G.dungs = []; G.hives = []; G.meteors = []; G.waves = []; G.ices = []; G.ev = [];
+  G.fx = []; G.parts = []; G.dungs = []; G.hives = []; G.meteors = []; G.waves = []; G.ices = []; G.sands = []; G.sandT = 0; G.ev = [];
   for (const a of TRK.F.apples) a.taken = false; for (const b of TRK.F.boxes) b.t = 0;
-  G.racers = []; const order = ANIMALS.map((_, i) => i).filter((i) => i !== sel); order.splice(3, 0, sel); // プレイヤーは4番手から
+  G.racers = []; const pool = ANIMALS.map((_, i) => i).filter((i) => i !== sel); for (let i = pool.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const order = pool.slice(0, TUNE.racers - 1); order.splice(3, 0, sel); // 相手は残りの動物からくじで5頭。プレイヤーは4番手から
   (ro || order.map((a) => ({ a, o: a === sel ? 0 : -1 }))).forEach((e, slot) => { const ai = e.a, mine = ro ? e.o === NET.me : ai === sel, r = mkRacer(ai, ANIMALS[ai], mine); r.owner = e.o; r.local = !ro || mine || (NET.host && e.o === -1); r.s = TRK.startS - 2 - (slot >> 1) * 7.5 - (slot & 1) * 2; r.x = (slot & 1 ? 1 : -1) * 4.2; G.racers.push(r); });
   G.player = G.racers.find((r) => r.isPlayer);
   G.raceT = 0; G.cd = 2.6; G.mode = 'count'; G.trauma = 0; G.banner = null; G.toast = null; G.resultT = 0; G.startHeld = -1; G.startPress = -1; G.lastCd = 3;
@@ -104,6 +105,7 @@ function onLand(r, imp, rider) {
   if (imp > 9) { fx('dust_landing', { s: r.s, x: r.x, size: 6 + r.def.weight * 2, mode: 'up' }); if (r.isPlayer) SND.play('bump'); }
   if (!rider) return;
   const a = r.ab;
+  if (r.def.id === 'ostrich' && imp > 24 && !a && r.invT <= 0 && Math.random() < 0.35) { event('shaken', r); throwOff(r, null, 6); return; }
   if (a && (a.k === 'strato' || a.k === 'pound')) {
     const R = a.k === 'strato' ? 13 : 15;
     for (const o of G.racers) if (o !== r && isOn(o) && Math.abs(o.s - r.s) < R && Math.abs(o.x - r.x) < R && o.y < 5) throwOff(o, r, Math.sign(o.s - r.s) * 12);
@@ -120,8 +122,8 @@ function useAbility(r, rem) { // rem: ほかの端末で発動した能力をこ
   if (r.isPlayer) G.banner = { text: r.def.ability, t: 0, id: r.id }; else if (Math.abs(r.s - ridS(G.player)) < 200) G.toast = { id: r.id, text: r.def.ability, t: 0 };
   fx('shockwave_orange', { s: r.s, x: r.x, y: 2, size: 12 });
   if (k === 'giraffe') r.ab = { k: 'neck', t: 0, len: 0, slung: false };
-  else if (k === 'elephant') { r.ab = { k: 'flood', t: 0 }; G.waves.push({ s: r.s - 6, owner: r, t: 0, fxT: 0 }); if (!rem) boost(r, 2.6, 1.5); }
-  else if (k === 'cheetah') r.ab = { k: 'mach', t: 0, inv: true, speed: 1.85, fxT: 0 };
+  else if (k === 'elephant') { r.ab = { k: 'flood', t: 0 }; G.waves.push({ s: r.s - 6, owner: r, t: 0, fxT: 0 }); if (!rem) boost(r, 2.6, 1.6); }
+  else if (k === 'cheetah') r.ab = { k: 'mach', t: 0, inv: true, speed: 1.72, fxT: 0 };
   else if (k === 'kangaroo') { r.ab = { k: 'strato', t: 0, inv: true, speed: 1.85 }; if (!rem) { r.air = true; r.vy = 25; r.onRamp = null; r.drift.on = false; } }
   else if (k === 'penguin') { r.ab = { k: 'ice', t: 0 }; addIce(r); }
   else if (k === 'gorilla') {
@@ -132,6 +134,15 @@ function useAbility(r, rem) { // rem: ほかの端末で発動した能力をこ
     else { r.ab = { k: 'pound', t: 0, inv: true }; if (!rem) { r.air = true; r.vy = 15; r.onRamp = null; } }
     r.drift.on = false;
   }
+  else if (k === 'rhino') { r.ab = { k: 'charge', t: 0, inv: true, speed: 1.75, fxT: 0 }; r.drift.on = false; }
+  else if (k === 'turtle') { r.ab = { k: 'shell', t: 0, inv: true, speed: 2.05, fxT: 0 }; r.drift.on = false; }
+  else if (k === 'chameleon') {
+    let tg = null, bd = 160;
+    if (rem) tg = rem.tg >= 0 ? G.racers.find((o) => o.id === rem.tg) || null : null;
+    else for (const o of G.racers) { const d = o.s - r.s; if (o !== r && isOn(o) && !o.fin && d > 4 && d < bd) { bd = d; tg = o; } }
+    r.ab = { k: 'tongue', t: 0, inv: true, tg, s0: r.s, x0: r.x, swapped: !tg };
+  }
+  else if (k === 'ostrich') { r.ab = { k: 'sand', t: 0, speed: 1.65, fxT: 0 }; if (!rem) boost(r, 0.6, 1.3); }
   if (rem) r.ab.ghost = true; else NET.ev({ e: 'ab', id: r.id, s: r.s, x: r.x, tg: r.ab.tg ? r.ab.tg.id : -1 });
 }
 function addIce(r) {
@@ -161,6 +172,27 @@ function updAbility(r, dt) { // 戻り値 true = この能力が位置を直接�
       if (a.t > 1.25) r.ab = null;
     }
   } else if (a.k === 'flood') { if (a.t > 1.5) r.ab = null; }
+  else if (a.k === 'charge' || a.k === 'shell') { // サイの突進 / カメの甲羅: ぶつかった相手を全部はね飛ばす
+    const ch = a.k === 'charge';
+    for (const o of G.racers) { const d = o.s - r.s; if (o !== r && isOn(o) && (ch ? d > -1.5 && d < 6 && Math.abs(o.x - r.x) < 3.4 : Math.abs(d) < 4.5 && Math.abs(o.x - r.x) < 4)) { if (throwOff(o, r, ch ? 30 : 22)) o.rvx = (o.x >= r.x ? 1 : -1) * (ch ? 14 : 18); } }
+    a.fxT -= dt; if (a.fxT <= 0) { a.fxT = ch ? 0.09 : 0.12; if (ch) puff(TRK.pos(r.s - 1.5, r.x + rand(-1.2, 1.2), 0.4), [rand(-4, 4), rand(3, 7), rand(-4, 4)], { life: 0.45, size: 1.4, col: [0.75, 0.62, 0.45, 0.8], add: 0, grav: 4 }); else fx('shockwave_orange', { s: r.s, x: r.x, y: 0.8, size: 7 }); }
+    if (a.t > (ch ? 3.3 : 3.4)) r.ab = null;
+  } else if (a.k === 'tongue') { // カメレオン: 舌で前の相手をつかみ、居場所を入れ替える。そのあと姿を消す
+    const tg = a.tg;
+    if (!a.swapped && a.t >= 0.32) {
+      a.swapped = true;
+      if (tg && isOn(tg) && !(tg.ab && tg.ab.k === 'tongue')) {
+        const ts = tg.s, tx = tg.x, safe = (s) => { const g = TRK.gapAt(s); return g ? g.s1 + 4 : s; };
+        if (!a.ghost) { r.s = safe(ts); r.x = tx; r.y = TRK.groundH(r.s); r.air = false; r.vy = 0; r.onRamp = null; r.v = Math.max(r.v, r.def.top); boost(r, 0.8, 1.3); }
+        if (tg.local) { tg.s = safe(a.s0); tg.x = a.x0; tg.y = TRK.groundH(tg.s); tg.air = false; tg.vy = 0; tg.onRamp = null; tg.v *= 0.6; tg.drift.on = false; tg.spinT = Math.max(tg.spinT, 0.5); if (tg.ab && !tg.ab.ghost && tg.ab.k !== 'neck') tg.ab = null; event('swapped', tg, { by: r }); }
+        fx('teleport', { s: a.s0, x: a.x0, size: 10, mode: 'up' }); fx('teleport', { s: ts, x: tx, size: 10, mode: 'up' }); sndAt('pop', ts); shakeAt(ts, TUNE.shake.mid);
+      }
+    }
+    if (a.t > 3.0) r.ab = null;
+  } else if (a.k === 'sand') { // ダチョウ: 後ろに砂嵐を残しながら走る
+    a.fxT -= dt; if (a.fxT <= 0) { a.fxT = 0.1; const c = { s: r.s - 2.5, x: r.x + rand(-1, 1), t: 0, owner: r }; G.sands.push(c); fx('dust_landing', { s: c.s, x: c.x, size: 10, mode: 'up' }); }
+    if (a.t > 2.6) r.ab = null;
+  }
   else if (a.k === 'mach') {
     for (const o of G.racers) if (o !== r && isOn(o) && Math.abs(o.s - r.s) < 5 && Math.abs(o.x - r.x) < 4.4) throwOff(o, r, 26);
     a.fxT -= dt; if (a.fxT <= 0) { a.fxT = 0.11; fx('shockwave_orange', { s: r.s - 2, x: r.x, y: 1.6, size: 9 }); }
@@ -244,9 +276,16 @@ function aiCtrl(r, dt) {
   } else if (!r.air && Math.abs(kf) > 0.0095 && r.v > 20 && TRK.rail(r.s + 20) && !r.driftPrev) { c.drift = true; c.steer = Math.sign(kf); }
   else { c.drift = false; c.steer = clamp(om / turn, -1, 1); }
   // 能力とアイテム(反応の遅れつき)
-  if (r.gauge >= 1 && !r.ab && !r.fin) { if (a.abT < 0) a.abT = rand(0.6, 4.5); a.abT -= dt; if (a.abT <= 0 && !r.air) { c.ability = true; a.abT = -1; } }
+  if (r.gauge >= 1 && !r.ab && !r.fin) { if (a.abT < 0) a.abT = rand(0.6, 4.5); a.abT -= dt; if (a.abT <= 0 && !r.air && aiReady(r)) { c.ability = true; a.abT = -1; } }
   if (r.item && !r.fin) { if (a.itT < 0) a.itT = rand(1.0, 4.0); a.itT -= dt; if (a.itT <= 0) { c.item = true; a.itT = -1; } }
   return c;
+}
+
+function aiReady(r) { // CPUが能力を使ってよい場面か
+  const k = r.def.id;
+  if (k === 'rhino') { for (let d = 8; d < 110; d += 10) if (Math.abs(TRK.kappa(r.s + d)) > 0.006 || (!TRK.rail(r.s + d) && !TRK.gapAt(r.s + d) && Math.abs(r.x) > TRK.W(r.s + d) * 0.4)) return false; return true; }
+  if (k === 'chameleon') { for (const o of G.racers) { const d = o.s - r.s; if (o !== r && isOn(o) && !o.fin && d > 15 && d < 160) return true; } return false; }
+  return true;
 }
 
 /* ---------- 乗っているとき ---------- */
@@ -265,7 +304,7 @@ function updRide(r, dt) {
   if (!r.isPlayer || G.auto) { const dp = r.prog - G.player.prog; top *= r.ai.skill * (G.player.isPlayer && !G.auto ? (dp > 150 ? 0.93 : dp > 60 ? 0.97 : dp < -150 ? 1.07 : dp < -60 ? 1.03 : 1) : 1); }
   const ice = grounded ? iceAt(r.s) : null, mine = ice && ice.owner === r;
   if (r.boostT > 0) top *= r.boostPow;
-  if (mine) top = Math.max(top, A.top * 1.72);
+  if (mine) top = Math.max(top, A.top * 1.62);
   if (r.ab && r.ab.speed) top = A.top * r.ab.speed;
   if (r.fin) top = Math.min(top, Math.max(0, 18 - (G.raceT - r.finT) * 2.4));
   const pushing = c.accel || r.boostT > 0 || (r.ab && r.ab.speed) || mine;
@@ -276,7 +315,7 @@ function updRide(r, dt) {
   if (c.brake && grounded) r.v = Math.max(0, r.v - 34 * dt);
   // ドリフト
   const dEdge = c.drift && !r.driftPrev; r.driftPrev = c.drift;
-  if (dEdge && grounded && r.v > TUNE.driftMin && r.spinT <= 0 && !(r.ab && r.ab.k === 'mach')) {
+  if (dEdge && grounded && r.v > TUNE.driftMin && r.spinT <= 0 && !(r.ab && (r.ab.k === 'mach' || r.ab.k === 'charge' || r.ab.k === 'shell'))) {
     r.air = true; r.vy = 4.4; r.onRamp = null;
     if (Math.abs(c.steer) > 0.15) { r.drift.on = true; r.drift.dir = Math.sign(c.steer); r.drift.charge = 0; r.drift.lvl = 0; }
   }
@@ -295,6 +334,8 @@ function updRide(r, dt) {
   let om = r.drift.on ? r.drift.dir * turn * (0.72 + 0.6 * c.steer * r.drift.dir) : c.steer * turn;
   if (!grounded) om *= 0.45;
   if (r.ab && r.ab.k === 'mach') om *= 0.4;
+  if (r.ab && r.ab.k === 'charge') om *= 0.12; // 突進中はほとんど曲がれない
+  if (r.ab && r.ab.k === 'shell') om *= 0.75;
   if (ice && !mine) { om *= 0.42; r.al += Math.sin(G.t * 8 + r.id * 2.1) * 0.55 * dt; if (!r.onIce && r.v > 18 && Math.random() < 0.4 && r.invT <= 0) { r.spinT = 0.8; if (r.isPlayer) SND.play('slip'); } }
   r.onIce = !!ice;
   if (r.spinT > 0) { om = 0; r.vyaw += dt * 14; r.v = Math.max(8, r.v - 22 * dt); } else r.vyaw *= Math.exp(-8 * dt);
@@ -310,7 +351,8 @@ function updRide(r, dt) {
   if (TRK.rail(r.s) || TRK.gapAt(r.s)) {
     if (Math.abs(r.x) > lim) {
       const sg = Math.sign(r.x); r.x = sg * lim;
-      if (r.al * sg > 0) { r.al *= -0.3; if (r.railCool <= 0) { r.v *= 0.9; r.railCool = 0.35; r.drift.charge *= 0.6; if (r.isPlayer) { SND.play('rail'); G.trauma = Math.min(1, G.trauma + TUNE.shake.small); } for (let i = 0; i < 5; i++) puff(TRK.pos(r.s, sg * (lim + 0.9), 0.6), [rand(-4, 4), rand(2, 7), rand(-4, 4)], { life: 0.3, size: 0.35, col: [1, 0.85, 0.3, 1], grav: 14 }); } }
+      const hard = r.ab && (r.ab.k === 'shell' || r.ab.k === 'charge');
+      if (r.al * sg > 0) { r.al *= hard ? -0.7 : -0.3; if (r.railCool <= 0) { if (!hard) r.v *= 0.9; r.railCool = 0.35; r.drift.charge *= 0.6; if (r.isPlayer) { SND.play('rail'); G.trauma = Math.min(1, G.trauma + TUNE.shake.small); } for (let i = 0; i < 5; i++) puff(TRK.pos(r.s, sg * (lim + 0.9), 0.6), [rand(-4, 4), rand(2, 7), rand(-4, 4)], { life: 0.3, size: 0.35, col: [1, 0.85, 0.3, 1], grav: 14 }); } }
     }
   } else if (Math.abs(r.x) > W + 0.5 && r.y < 0.6) { r.state = 'fall'; r.fallT = 0; r.drift.on = false; r.ab = null; if (r.isPlayer) SND.play('thrown'); event('fall', r); return; }
   // 上下
@@ -340,7 +382,7 @@ function animalFree(r, dt) {
       r.s += c.dir * c.speed * dt; r.x += clamp(tx - r.x, -ret.lat * dt, ret.lat * dt); r.v = c.speed;
       const d = (r.rs - r.s) * c.dir;
       if (ret.chest && d < 3.6) { c.chest = 0.8; r.v = 0; return; }
-      if (d <= 0) { if (ret.over > 0) { c.phase = 'over'; c.overMax = ret.over * 0.55 ** c.n; c.overLeft = c.overMax; } else { r.s = r.rs; r.v = 0; } }
+      if (d <= 0) { if (ret.over > 0 && c.n < 5) { c.phase = 'over'; c.overMax = Math.max(1, ret.over * 0.55 ** c.n); c.overLeft = c.overMax; } else { r.s = r.rs; r.v = 0; } } // 通り過ぎるのは5回まで
     } else {
       const sp = Math.max(7, c.speed * (c.overLeft / c.overMax)); r.s += c.dir * sp * dt; c.overLeft -= sp * dt; r.v = sp;
       if (c.overLeft <= 0.4) { c.phase = 'go'; c.n++; c.speed = Math.max(11, c.speed * 0.72); c.aimX = r.rx + rand(-1, 1) * ret.err * 0.5 ** c.n; }
@@ -362,7 +404,8 @@ function animalFree(r, dt) {
 }
 function tryMount(r) {
   const hop = r.call && r.def.ret.hop ? Math.abs(Math.sin(r.ph * 0.5)) : 0;
-  if (Math.abs(r.s - r.rs) < 2.8 && Math.abs(r.x - r.rx) < 2.6 && r.y < 1.3 && hop < 0.4 && !(r.call && r.call.chest > 0)) mount(r);
+  const up = TRK.gapAt(r.s) ? 0 : r.y - TRK.groundH(r.s); // ジャンプ台の上でも乗れるように、地面からの高さで見る
+  if (Math.abs(r.s - r.rs) < 2.8 && Math.abs(r.x - r.rx) < 2.6 && up < 1.3 && hop < 0.4 && !(r.call && r.call.chest > 0)) mount(r);
 }
 function updThrown(r, dt) {
   r.rvy -= 30 * dt; r.ry += r.rvy * dt; r.rs = clamp(r.rs + r.rvs * dt, 2, TRK.len - 3); r.rx += r.rvx * dt; r.rvs *= Math.exp(-0.7 * dt);
@@ -390,12 +433,13 @@ function updFoot(r, dt) {
   }
   const W = TRK.W(r.rs) - 1.2; r.rx = clamp(r.rx, -W, W); r.rs = clamp(r.rs, 2, TRK.len - 3);
   animalFree(r, dt); tryMount(r);
+  if (r.state === 'foot' && r.footT > 25) { r.s = r.rs; r.x = r.rx; mount(r); } // 万一乗れないまま長く止まったときの救済
 }
 
 /* ---------- 1人ぶんの更新 ---------- */
 function updRacer(r, dt) {
   if (!r.local) { ghostUpdate(r, dt); return; }
-  for (const k of ['boostT', 'spinT', 'washT', 'stallT', 'invT', 'shieldT', 'padCool', 'railCool', 'bumpCool', 'wCool', 'comboT']) if (r[k] > 0) r[k] -= dt;
+  for (const k of ['boostT', 'spinT', 'washT', 'stallT', 'sandCool', 'invT', 'shieldT', 'padCool', 'railCool', 'bumpCool', 'wCool', 'comboT']) if (r[k] > 0) r[k] -= dt;
   if (r.itemRoll > 0) { r.itemRoll -= dt; if (r.itemRoll <= 0) { r.item = rollItem(r); if (r.isPlayer) SND.play('itemGet'); } else if (r.isPlayer && Math.random() < dt * 16) SND.play('tick'); }
   r.squash *= Math.exp(-7 * dt);
   r.slide += ((r.def.id === 'penguin' && ((r.onIce && isOn(r)) || (r.ab && r.ab.k === 'ice')) ? 1 : 0) - r.slide) * Math.min(1, 7 * dt);
@@ -454,6 +498,12 @@ function updWorld(dt) {
     w.fxT -= dt; if (w.fxT <= 0) { w.fxT = 0.07; fx('splash', { s: w.s + 1, x: rand(-10, 10), size: rand(8, 13), mode: 'up' }); }
     if (w.t > 3.3 || w.s < 6) G.waves.splice(i, 1);
   }
+  for (let i = G.sands.length - 1; i >= 0; i--) {
+    const c = G.sands[i]; c.t += dt; if (c.t > 3.2) { G.sands.splice(i, 1); continue; }
+    for (const o of RS) { if (o === c.owner || !o.local || !isOn(o) || o.sandCool > 0 || o.invT > 0 || (o.ab && o.ab.inv) || o.y > 4) continue;
+      if (Math.abs(o.s - c.s) < 3 && Math.abs(o.x - c.x) < 4.5) { o.sandCool = 1.2; o.v *= 0.55; o.spinT = Math.max(o.spinT, 0.45); o.drift.on = false; if (o.isPlayer) { G.sandT = 1.8; SND.play('slip'); } event('sand', o); } }
+  }
+  if (G.sandT > 0) G.sandT -= dt;
   for (let i = G.ices.length - 1; i >= 0; i--) { const ic = G.ices[i]; ic.t += dt; if (ic.t > ic.life) { GFX.free(ic.mesh); G.ices.splice(i, 1); } }
   // 体当たり
   for (let i = 0; i < RS.length; i++) for (let j = i + 1; j < RS.length; j++) {

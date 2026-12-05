@@ -22,18 +22,26 @@ const part = (g, pivot) => ({ mesh: GFX.mesh(g), pivot });
 
 const MODELS = {};
 const ANIMALS = [
-  { id: 'giraffe', name: 'キリン', ability: 'ロングネック・ストライク', color: 0xF2B93B, top: 34.5, acc: 15, turn: 1.45, weight: 1.0, stat: [3, 3, 2],
+  { id: 'giraffe', name: 'キリン', ability: 'ロングネック・ストライク', color: 0xF2B93B, top: 34.7, acc: 15, turn: 1.45, weight: 1.0, stat: [3, 3, 2],
     ret: { speed: 21, over: 7, lat: 7, err: 1.5 } },
-  { id: 'elephant', name: 'ゾウ', ability: '大放水', color: 0x7F9BC0, top: 33.2, acc: 12, turn: 1.3, weight: 2.2, stat: [2, 1, 2],
+  { id: 'elephant', name: 'ゾウ', ability: '大放水', color: 0x7F9BC0, top: 35.0, acc: 15, turn: 1.3, weight: 2.2, stat: [2, 1, 2],
     ret: { speed: 13, over: 0, lat: 9, err: 0 } },
-  { id: 'cheetah', name: 'チーター', ability: 'マッハ', color: 0xF08A2E, top: 35.2, acc: 20, turn: 1.6, weight: 0.7, stat: [5, 5, 3],
+  { id: 'cheetah', name: 'チーター', ability: 'マッハ', color: 0xF08A2E, top: 34.0, acc: 17, turn: 1.6, weight: 0.7, stat: [5, 5, 3],
     ret: { speed: 52, over: 30, lat: 2.5, err: 4.5 } },
-  { id: 'kangaroo', name: 'カンガルー', ability: '成層圏ジャンプ', color: 0xC9824A, top: 33.5, acc: 19, turn: 1.95, weight: 0.9, stat: [3, 4, 5],
+  { id: 'kangaroo', name: 'カンガルー', ability: '成層圏ジャンプ', color: 0xC9824A, top: 33.3, acc: 18, turn: 1.95, weight: 0.9, stat: [3, 4, 5],
     ret: { speed: 22, over: 9, lat: 6, err: 2, hop: true } },
-  { id: 'penguin', name: 'ペンギン', ability: '氷河期', color: 0x3E4A6B, top: 32, acc: 16, turn: 1.75, weight: 0.8, stat: [2, 3, 4],
+  { id: 'penguin', name: 'ペンギン', ability: '氷河期', color: 0x3E4A6B, top: 31.6, acc: 16, turn: 1.75, weight: 0.8, stat: [2, 3, 4],
     ret: { speed: 27, over: 20, lat: 3, err: 3 } },
-  { id: 'gorilla', name: 'ゴリラ', ability: 'ライバル投げ', color: 0x4A4A58, top: 33.5, acc: 14, turn: 1.5, weight: 1.9, stat: [3, 2, 3],
+  { id: 'gorilla', name: 'ゴリラ', ability: 'ライバル投げ', color: 0x4A4A58, top: 34.3, acc: 18, turn: 1.5, weight: 1.9, stat: [3, 2, 3],
     ret: { speed: 18, over: 0, lat: 8, err: 0, chest: true } },
+  { id: 'rhino', name: 'サイ', ability: '暴走機関車', color: 0x9C8F86, top: 34.6, acc: 15, turn: 1.3, weight: 2.4, stat: [3, 2, 1],
+    ret: { speed: 30, over: 14, lat: 4, err: 1 } },
+  { id: 'turtle', name: 'カメ', ability: '甲羅ロケット', color: 0x3E9A6E, top: 32.3, acc: 13, turn: 1.55, weight: 2.0, stat: [1, 1, 3],
+    ret: { speed: 10, over: 0, lat: 10, err: 0 } },
+  { id: 'chameleon', name: 'カメレオン', ability: 'ベロで入れ替え', color: 0x6CCB3A, top: 33.6, acc: 16, turn: 1.7, weight: 0.8, stat: [3, 3, 4],
+    ret: { speed: 17, over: 4, lat: 5, err: 3, hide: true } },
+  { id: 'ostrich', name: 'ダチョウ', ability: '砂嵐ダッシュ', color: 0xE98A9A, top: 34.2, acc: 17, turn: 1.4, weight: 0.75, stat: [5, 4, 2],
+    ret: { speed: 44, over: 22, lat: 3, err: 3.5 } },
 ];
 
 function buildModels() {
@@ -137,6 +145,61 @@ function buildModels() {
     MODELS.gorilla = { body: GFX.mesh(body), arms: [[1.2, 2.75, 0.9], [-1.2, 2.75, 0.9]].map((p) => part(arm(), p)), legs: [[0.62, 1.25, -0.85], [-0.62, 1.25, -0.85]].map((p) => part(leg(), p)),
       head: GFX.mesh(head), seat: [0, 3.25, -0.3], h: 4.3 };
   }
+  /* ---- サイ ---- */
+  {
+    const R = hex(0xA39A92), R2 = hex(0x857D76), Hn = hex(0xEDE3CC), P = hex(0xD9A0A0);
+    const body = new Geo(); ell(body, [0, 2.05, 0], [1.3, 1.15, 2.15], (p) => (p[1] > 0.55 ? R2 : R), 10, 7);
+    for (const z of [-0.9, 0.2, 1.1]) ell(body, [0, 2.05, z], [1.34, 1.1, 0.16], R2, 10, 4); // 皮のたるみ
+    const leg = () => { const g = new Geo(); g.cyl(0.44, 0.5, 1.3, R2, T_(0, -1.3, 0)); for (let i = -1; i <= 1; i++) ell(g, [i * 0.24, -1.24, 0.42], [0.12, 0.1, 0.1], Hn, 5, 3); return g; };
+    const head = new Geo(); ell(head, [0, -0.15, 0.7], [0.72, 0.68, 1.05], R); ell(head, [0, -0.45, 1.55], [0.5, 0.36, 0.42], R2, 8, 5);
+    head.cyl(0.34, 0.02, 1.45, Hn, MM(T_(0, -0.05, 1.55), RX(0.5)), 7); head.cyl(0.2, 0.02, 0.7, Hn, MM(T_(0, 0.3, 1.0), RX(0.35)), 6);
+    head.cyl(0.13, 0.05, 0.45, R2, MM(T_(0.42, 0.45, 0.05), RZ(-0.4)), 5); head.cyl(0.13, 0.05, 0.45, R2, MM(T_(-0.42, 0.45, 0.05), RZ(0.4)), 5);
+    ell(head, [0.42, 0.62, 0.05], [0.12, 0.16, 0.06], P, 5, 3); ell(head, [-0.42, 0.62, 0.05], [0.12, 0.16, 0.06], P, 5, 3);
+    eye(head, [0.55, 0.05, 0.95], 0.1, [0.6, 0, 0.6]); eye(head, [-0.55, 0.05, 0.95], 0.1, [-0.6, 0, 0.6]);
+    const tail = new Geo(); bx(tail, [0, -0.45, 0], [0.1, 0.9, 0.1], R2); ell(tail, [0, -0.95, 0], [0.12, 0.18, 0.12], BLACK, 5, 3);
+    MODELS.rhino = { body: GFX.mesh(body), legs: [[0.82, 1.3, 1.3], [-0.82, 1.3, 1.3], [0.82, 1.3, -1.3], [-0.82, 1.3, -1.3]].map((p) => part(leg(), p)),
+      head: GFX.mesh(head), tail: GFX.mesh(tail), seat: [0, 3.25, -0.3], h: 3.8 };
+  }
+  /* ---- カメ ---- */
+  {
+    const Gs = hex(0x3F8F5A), Gd = hex(0x2C6A44), Yl = hex(0xE6D27A), Sk = hex(0x9CC46A);
+    const shell = new Geo(); ell(shell, [0, 1.25, 0], [1.6, 1.05, 1.9], Gs, 12, 7);
+    for (let i = 0; i < 7; i++) { const a = (i / 7) * Math.PI * 2; ell(shell, [Math.cos(a) * 0.95, 1.85, Math.sin(a) * 1.15], [0.46, 0.2, 0.5], Gd, 6, 3); }
+    ell(shell, [0, 2.28, 0], [0.55, 0.12, 0.62], Gd, 6, 3);
+    ell(shell, [0, 1.22, 0], [1.72, 0.22, 2.02], Yl, 12, 4); ell(shell, [0, 0.98, 0], [1.38, 0.38, 1.66], Yl, 10, 4);
+    const leg = () => { const g = new Geo(); ell(g, [0, -0.35, 0.05], [0.36, 0.52, 0.36], Sk, 6, 4); ell(g, [0, -0.78, 0.18], [0.36, 0.14, 0.46], Sk, 6, 3); return g; };
+    const head = new Geo(); head.cyl(0.28, 0.26, 0.6, Sk, MM(RX(1.25)), 7); ell(head, [0, 0.28, 0.75], [0.46, 0.4, 0.55], Sk, 8, 5);
+    eye(head, [0.27, 0.42, 1.08], 0.1, [0.3, 0, 1]); eye(head, [-0.27, 0.42, 1.08], 0.1, [-0.3, 0, 1]); bx(head, [0, 0.12, 1.24], [0.4, 0.04, 0.06], hex(0x3b4a2a));
+    const tail = new Geo(); tail.cyl(0.18, 0.02, 0.6, Sk, RX(-1.9), 5);
+    MODELS.turtle = { shell: GFX.mesh(shell), legs: [[1.05, 0.95, 1.15], [-1.05, 0.95, 1.15], [1.05, 0.95, -1.15], [-1.05, 0.95, -1.15]].map((p) => part(leg(), p)),
+      head: GFX.mesh(head), tail: GFX.mesh(tail), seat: [0, 2.3, -0.1], h: 2.9 };
+  }
+  /* ---- カメレオン ---- */
+  {
+    const Gc = hex(0x6CCB3A), Gl = hex(0xB6E85A), Gd = hex(0x3F8F2A), Or = hex(0xF2A23A);
+    const body = new Geo(); ell(body, [0, 1.75, 0], [0.62, 0.9, 1.55], (p) => (p[1] < -0.3 ? Gl : Math.sin(p[2] * 9) > 0.55 ? Or : Gc), 10, 7);
+    for (let i = 0; i < 7; i++) bx(body, [0, 2.62 - Math.abs(i - 3) * 0.07, -1.0 + i * 0.33], [0.08, 0.22, 0.16], Gd, RX(0.5));
+    const leg = () => { const g = new Geo(); bx(g, [0, -0.32, 0.12], [0.2, 0.7, 0.2], Gc, RX(0.4)); bx(g, [0, -0.92, 0.1], [0.18, 0.62, 0.18], Gc, RX(-0.3)); ell(g, [0, -1.25, 0.2], [0.2, 0.08, 0.24], Gd, 5, 3); return g; };
+    const head = new Geo(); ell(head, [0, 0, 0.45], [0.55, 0.55, 0.72], Gc, 8, 6); head.cyl(0.42, 0.02, 0.8, Gc, MM(T_(0, 0.35, 0.2), RX(-0.7)), 6);
+    for (const sx of [1, -1]) { ell(head, [sx * 0.46, 0.15, 0.62], [0.26, 0.26, 0.26], Gl, 7, 5); ell(head, [sx * 0.64, 0.17, 0.66], [0.09, 0.09, 0.09], BLACK, 5, 3); }
+    bx(head, [0, -0.25, 1.0], [0.6, 0.05, 0.3], Gd);
+    const tail = new Geo(); { let a = 0, rr = 0.42, p = [0, 0, 0]; for (let i = 0; i < 14; i++) { ell(tail, p, [rr, rr, rr], i % 3 ? Gc : Gd, 6, 4); a += 0.42 + i * 0.03; const st = rr * 1.1; p = [0, p[1] + Math.sin(a) * -st, p[2] - Math.cos(a) * st]; rr *= 0.9; } }
+    const tongue = new Geo(); bx(tongue, [0, 0, 0.5], [0.2, 0.2, 1], hex(0xF06A8A)); const tip = new Geo(); ell(tip, [0, 0, 0], [0.38, 0.38, 0.38], hex(0xF0457A), 7, 5);
+    MODELS.chameleon = { body: GFX.mesh(body), legs: [[0.58, 1.3, 0.95], [-0.58, 1.3, 0.95], [0.58, 1.3, -0.9], [-0.58, 1.3, -0.9]].map((p) => part(leg(), p)),
+      head: GFX.mesh(head), tail: GFX.mesh(tail), tongue: GFX.mesh(tongue), tip: GFX.mesh(tip), seat: [0, 2.55, -0.25], h: 3.2 };
+  }
+  /* ---- ダチョウ ---- */
+  {
+    const Bk = hex(0x2E2C33), Gy = hex(0x55525C), Wt = hex(0xFBF8F2), Pk = hex(0xF2AFA6), Bk2 = hex(0xE0907F), Or = hex(0xF5B04A);
+    const body = new Geo(); ell(body, [0, 3.15, 0], [1.05, 0.95, 1.35], Bk, 10, 7);
+    for (const sx of [1, -1]) ell(body, [sx * 0.95, 3.2, -0.15], [0.28, 0.65, 1.05], Gy, 6, 4);
+    for (let i = 0; i < 5; i++) ell(body, [(i - 2) * 0.28, 3.55 + Math.abs(i - 2) * -0.08, -1.3], [0.22, 0.45, 0.4], Wt, 5, 4, RX(-0.6));
+    const leg = () => { const g = new Geo(); ell(g, [0, -0.35, 0], [0.32, 0.55, 0.36], Pk, 6, 4); bx(g, [0, -1.45, 0.05], [0.16, 1.5, 0.16], Pk); bx(g, [0, -2.25, 0.25], [0.3, 0.12, 0.6], Bk2); return g; };
+    const neck = new Geo(); bx(neck, [0, 0.5, 0], [0.26, 1, 0.26], Pk);
+    const head = new Geo(); ell(head, [0, 0.1, 0.1], [0.32, 0.3, 0.36], Pk, 7, 5); bx(head, [0, 0.02, 0.5], [0.24, 0.1, 0.42], Or);
+    eye(head, [0.19, 0.2, 0.22], 0.12, [0.4, 0, 0.9]); eye(head, [-0.19, 0.2, 0.22], 0.12, [-0.4, 0, 0.9]); for (let i = 0; i < 3; i++) bx(head, [(i - 1) * 0.08, 0.42, 0.05], [0.04, 0.2, 0.04], Bk);
+    MODELS.ostrich = { body: GFX.mesh(body), legs: [[0.42, 2.65, 0], [-0.42, 2.65, 0]].map((p) => part(leg(), p)), neck: GFX.mesh(neck), head: GFX.mesh(head), seat: [0, 3.98, -0.3], h: 5.6 };
+  }
   /* ---- 小物 ---- */
   {
     const g = new Geo(); // アイテム箱(色はtint)
@@ -168,8 +231,8 @@ function buildModels() {
 function drawAnimal(id, root, st, o) {
   const m = MODELS[id], ph = st.ph, sp = st.sp, D = (mesh, mat) => GFX.draw(mesh, M4.mul(root, mat), o);
   const sw = (off, amp) => Math.sin(ph + off) * amp * (0.25 + sp * 0.75);
-  if (id === 'giraffe' || id === 'elephant' || id === 'cheetah') {
-    const amp = id === 'cheetah' ? 1.05 : id === 'giraffe' ? 0.7 : 0.5;
+  if (id === 'giraffe' || id === 'elephant' || id === 'cheetah' || id === 'rhino') {
+    const amp = id === 'cheetah' ? 1.05 : id === 'giraffe' ? 0.7 : id === 'rhino' ? (st.charge ? 1.0 : 0.6) : 0.5;
     const bob = Math.abs(Math.sin(ph)) * (id === 'cheetah' ? 0.22 : 0.14) * sp;
     const pit = Math.sin(ph * 1 + 0.6) * (id === 'cheetah' ? 0.09 : 0.04) * sp + (st.air ? -0.12 : 0);
     const B = MM(T_(0, bob, 0), RX(pit));
@@ -191,6 +254,9 @@ function drawAnimal(id, root, st, o) {
       let J = MM(H, T_(0, -0.35, 1.55));
       for (let i = 0; i < 4; i++) { J = MM(J, RX(st.spray ? -0.6 : -0.14 + Math.sin(st.t * 4 + i) * 0.1)); D(m.trunk, MM(J, S_(1 - i * 0.12, 1, 1 - i * 0.12))); J = MM(J, T_(0, -0.86, 0)); }
       D(m.tail, MM(B, T_(0, 3.0, -2.35), RX(-0.3 + Math.sin(ph * 2) * 0.25)));
+    } else if (id === 'rhino') {
+      D(m.head, MM(B, T_(0, 2.1, 1.95), RX(-pit * 1.5 + (st.charge ? 0.32 : 0))));
+      D(m.tail, MM(B, T_(0, 2.6, -2.1), RX(-0.3 + Math.sin(ph * 2) * 0.3)));
     } else {
       D(m.head, MM(B, T_(0, 1.95, 1.5), RX(-pit * 1.5)));
       D(m.tail, MM(B, T_(0, 1.65, -1.4), RX(0.35 + Math.sin(ph) * 0.2), RY(Math.sin(ph * 0.5) * 0.3)));
@@ -210,6 +276,23 @@ function drawAnimal(id, root, st, o) {
     m.legs.forEach((L, i) => D(L.mesh, MM(B, T_(L.pivot[0], L.pivot[1], L.pivot[2]), RX(sl * 1.6 + (i ? 1 : -1) * Math.sin(ph) * 0.5 * sp * (1 - sl)))));
     const fa = 0.25 + sl * 1.2 + Math.abs(Math.sin(ph * 2)) * 0.3 * sp;
     D(m.flipL, MM(B, T_(-1.0, 2.6, 0), RZ(-fa))); D(m.flipR, MM(B, T_(1.0, 2.6, 0), RZ(fa)));
+  } else if (id === 'turtle') {
+    if (st.shell) { D(m.shell, MM(T_(0, -0.45, 0), RY(st.t * 24))); return; }
+    const bob = Math.abs(Math.sin(ph)) * 0.08 * sp, B = MM(T_(0, bob, 0), RZ(Math.sin(ph) * 0.05 * sp));
+    D(m.shell, B); D(m.head, MM(B, T_(0, 1.05, 1.75), RX(Math.sin(ph * 2) * 0.08), T_(0, 0, Math.abs(Math.sin(ph)) * 0.15 * sp)));
+    m.legs.forEach((L, i) => D(L.mesh, MM(B, T_(L.pivot[0], L.pivot[1], L.pivot[2]), RX(st.air ? -0.6 : sw(i === 0 || i === 3 ? 0 : Math.PI, 0.8)), RZ((L.pivot[0] > 0 ? -1 : 1) * 0.35))));
+    D(m.tail, MM(B, T_(0, 0.95, -1.95)));
+  } else if (id === 'chameleon') {
+    const B = MM(T_(0, Math.abs(Math.sin(ph)) * 0.08 * sp, 0), RZ(Math.sin(ph) * 0.07 * sp));
+    D(m.body, B); D(m.head, MM(B, T_(0, 2.0, 1.35), RX(Math.sin(ph * 0.5) * 0.06)));
+    m.legs.forEach((L, i) => D(L.mesh, MM(B, T_(L.pivot[0], L.pivot[1], L.pivot[2]), RX(st.air ? (i < 2 ? -0.8 : 0.8) : sw(i === 0 || i === 3 ? 0 : Math.PI, 0.75)))));
+    D(m.tail, MM(B, T_(0, 1.45, -1.45), RX(Math.sin(st.t * 2) * 0.08)));
+  } else if (id === 'ostrich') {
+    const bob = Math.abs(Math.sin(ph)) * 0.3 * sp, B = MM(T_(0, bob, 0), RX(sp * 0.12 + (st.air ? -0.1 : 0)));
+    D(m.body, B);
+    m.legs.forEach((L, i) => D(L.mesh, MM(B, T_(L.pivot[0], L.pivot[1], L.pivot[2]), RX(st.air ? -0.9 : sw(i * Math.PI, 1.15)))));
+    const na = 0.25 + sp * 0.35 + Math.sin(ph * 2) * 0.08 * sp, N = MM(B, T_(0, 3.75, 1.05), RX(na));
+    D(m.neck, MM(N, S_(1, 2.3, 1))); D(m.head, MM(N, T_(0, 2.3, 0), RX(-na + Math.sin(ph * 2) * 0.1)));
   } else if (id === 'gorilla') {
     const bob = Math.abs(Math.sin(ph)) * 0.18 * sp;
     const B = MM(T_(0, bob, 0), RX(st.chest ? -0.5 : 0));

@@ -9,7 +9,7 @@ const QL = [[1, 1, 1], [0.85, 1, 1], [0.85, 0, 1], [0.7, 0, 1], [0.7, 0, 0], [0.
 const Q = { lv: 0, scale: 1, shadow: true, lock: false, t: 0, low: 0, hi: 0, floor: 0 };
 function setQ(lv) { Q.lv = clamp(lv, 0, QL.length - 1); const q = QL[Q.lv]; Q.scale = q[0]; Q.shadow = !!q[1]; GFX.detail = q[2]; }
 const REDUCE = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-const EASE = { giraffe: 3, elephant: 5, cheetah: 1, kangaroo: 3, penguin: 2, gorilla: 4 };
+const EASE = { giraffe: 3, elephant: 5, cheetah: 1, kangaroo: 3, penguin: 2, gorilla: 4, rhino: 2, turtle: 4, chameleon: 3, ostrich: 1 };
 const ITEM_SVG = {
   carrot: '<svg viewBox="0 0 48 48"><path d="M9 40 29 13l8 7z" fill="#FF8A1E"/><path d="m30 14 1-9 4 7 6-5-2 8 7 1-8 5z" fill="#4CB944"/></svg>',
   dung: '<svg viewBox="0 0 48 48"><ellipse cx="24" cy="37" rx="16" ry="7" fill="#7A4E24"/><ellipse cx="24" cy="27" rx="11" ry="6" fill="#855628"/><ellipse cx="24" cy="18" rx="7" ry="5" fill="#8F5E2C"/><circle cx="27" cy="12" r="3" fill="#8F5E2C"/></svg>',
@@ -58,13 +58,15 @@ const IDENT = M4.ident();
 function drawRacer(r) {
   const id = r.def.id, mdl = MODELS[id], onA = r.state === 'ride' || r.state === 'fall' || r.state === 'rescue';
   const blink = r.invT > 0 && Math.sin(G.t * 42) > 0;
-  const o = blink ? { add: [0.36, 0.36, 0.36] } : r.boostT > 0 ? { add: [0.14, 0.09, 0] } : undefined;
+  let o = blink ? { add: [0.36, 0.36, 0.36] } : r.boostT > 0 ? { add: [0.14, 0.09, 0] } : undefined;
+  const ab = r.ab, stealth = ab && ab.k === 'tongue' && ab.swapped && ab.t < 3.0, hidden = r.def.ret.hide && !onA && !r.call; // カメレオンは姿を消す / 乗り手がいないと景色にまぎれる
+  if (stealth || hidden) o = { alpha: stealth ? (r.isPlayer ? 0.42 : 0.16) : 0.3, add: o && o.add };
   const yaw = r.al + r.vyaw + (r.drift.on ? r.drift.dir * 0.42 : 0) + (r.faceBack ? Math.PI : 0);
   const hopY = r.call && r.def.ret.hop ? Math.abs(Math.sin(r.ph * 0.5)) * 2.6 : 0, q = r.squash;
   let root = MM(rootAt(r.s, r.x, r.y + hopY, yaw), RZ(-r.lean), S_(1 + q * 0.22, 1 - q * 0.28, 1 + q * 0.22));
   if (r.state === 'fall') root = MM(root, T_(0, mdl.h * 0.5, 0), RX(r.fallT * 6), T_(0, -mdl.h * 0.5, 0));
   const sp = clamp(r.v / r.def.top, 0, 1.25), neck = r.ab && r.ab.k === 'neck';
-  drawAnimal(id, root, { ph: r.ph, sp, air: r.air, t: G.t, slide: r.slide, spray: r.ab && r.ab.k === 'flood', neckHide: neck, chest: (r.call && r.call.chest > 0) || (r.ab && r.ab.k === 'throw' && r.ab.done) }, o);
+  drawAnimal(id, root, { ph: r.ph, sp, air: r.air, t: G.t, slide: r.slide, spray: r.ab && r.ab.k === 'flood', neckHide: neck, charge: ab && ab.k === 'charge', shell: ab && ab.k === 'shell', chest: (r.call && r.call.chest > 0) || (r.ab && r.ab.k === 'throw' && r.ab.done) }, o);
   if (neck) {
     const a = r.ab, L = Math.max(1.5, a.len), n = Math.max(1, Math.ceil(L / 6)), g = MODELS.giraffe; let pa = TRK.pos(r.s + 1.1, r.x, r.y + 3.5);
     for (let i = 1; i <= n; i++) {
@@ -73,11 +75,17 @@ function drawRacer(r) {
       GFX.draw(g.seg, M4.basis(X, Y, V3.scale(Zn, len), pa), o); if (i === n) GFX.draw(g.head, MM(M4.basis(X, Y, Zn, pb), T_(0, -0.2, 0.1)), o); pa = pb;
     }
   }
+  if (ab && ab.k === 'tongue' && !ab.swapped && ab.tg) { // 舌をのばす
+    const u = smooth(clamp(ab.t / 0.3, 0, 1)), tg = ab.tg, m = MODELS.chameleon, pa = TRK.pos(r.s + 2.6, r.x, r.y + 2.0), pt = TRK.pos(ridS(tg), ridX(tg), (tg.y || 0) + 2.2), pb = V3.lerp(pa, pt, u);
+    const Z = V3.sub(pb, pa), len = V3.len(Z) || 0.01, Zn = V3.scale(Z, 1 / len), f = TRK.frame(r.s), X = V3.norm(V3.cross(f.U, Zn)), Y = V3.cross(Zn, X);
+    GFX.draw(m.tongue, M4.basis(X, Y, V3.scale(Zn, len), pa)); GFX.draw(m.tip, T_(pb[0], pb[1], pb[2]));
+  }
   const SC = S_(1.3, 1.3, 1.3);
   if (onA) {
     let seat = mdl.seat, bob = Math.abs(Math.sin(r.ph)) * 0.14 * sp;
     if (id === 'penguin') seat = V3.lerp(seat, [0, 1.75, -0.4], r.slide);
     if (id === 'kangaroo') bob = r.air ? 0 : Math.abs(Math.sin(r.ph * 0.5)) * 0.9 * sp;
+    if (ab && ab.k === 'shell') { seat = [0, 1.9, 0]; bob = 0; }
     drawRider(MM(root, T_(seat[0], seat[1] + bob, seat[2]), SC), r.col, 'sit', r.ph, G.t, o);
   } else if (r.state === 'thrown') drawRider(MM(rootAt(r.rs, r.rx, r.ry, 0), T_(0, 0.9, 0), RX(G.t * 13), SC), r.col, 'fly', 0, G.t);
   else drawRider(MM(rootAt(r.rs, r.rx, 0, r.fdir < 0 ? Math.PI : 0), T_(0, 0.86, 0), r.washT > 0 ? RX(1.3) : IDENT, SC), r.col, r.footT < 0.45 ? 'fly' : 'run', r.fph, G.t);
@@ -153,14 +161,15 @@ function hudInit() {
 }
 function showCard() {
   const a = ANIMALS[G.sel]; $('aname').textContent = a.name; $('aab').textContent = a.ability;
-  const rows = [['速さ', a.stat[0]], ['加速', a.stat[1]], ['曲がり', a.stat[2]], ['呼び戻し', EASE[a.id]]];
+  const lv = (v, lo, hi) => clamp(Math.round(1 + ((v - lo) / (hi - lo)) * 4), 1, 5); // 実際の数値から5段階にする
+  const rows = [['速さ', lv(a.top, 31.6, 35)], ['加速', lv(a.acc, 13, 18)], ['曲がり', lv(a.turn, 1.3, 1.95)], ['呼び戻し', EASE[a.id]]];
   $('stats').innerHTML = rows.map(([n, v]) => `<span>${n}</span><i>${[1, 2, 3, 4, 5].map((k) => `<b${k <= v ? ' class="on"' : ''}></b>`).join('')}</i>`).join('');
 }
 function hudUpdate(dt) {
   const m = G.mode, p = G.player;
   if (m !== HUD.mode) {
     HUD.mode = m; $('title').hidden = m !== 'title'; $('hud').hidden = m === 'title'; $('pause').hidden = m !== 'pause'; if (m !== 'result') { $('result').hidden = true; HUD.res = false; HUD.resKey = ''; }
-    if (m === 'count') { HUD.rank = 0; HUD.item = null; $('slots').hidden = false; $('rank').hidden = false; HUD.dots.forEach((d, i) => { d.classList.toggle('me', i === p.id); const q = G.racers.find((r) => r.id === i); d.classList.toggle('hu', !!q && NET.on && q.owner >= 0 && !q.isPlayer); }); $('gauge').querySelector('.ring div').style.backgroundImage = `url(${ICON[p.def.id]})`; }
+    if (m === 'count') { HUD.rank = 0; HUD.item = null; $('slots').hidden = false; $('rank').hidden = false; HUD.dots.forEach((d, i) => { d.classList.toggle('me', i === p.id); const q = G.racers.find((r) => r.id === i); d.hidden = !q; d.classList.toggle('hu', !!q && NET.on && q.owner >= 0 && !q.isPlayer); }); $('gauge').querySelector('.ring div').style.backgroundImage = `url(${ICON[p.def.id]})`; }
   }
   if (m === 'title') return;
   const span = TRK.goalS - TRK.startS;
@@ -180,6 +189,7 @@ function hudUpdate(dt) {
   if (G.toast) { if (G.toast.t === 0) { te.hidden = false; te.querySelector('i').style.backgroundImage = `url(${ICON[ANIMALS[G.toast.id].id]})`; te.querySelector('span').textContent = G.toast.text; } G.toast.t += dt; if (G.toast.t > 1.7) { G.toast = null; te.hidden = true; } } else te.hidden = true;
   $('call').hidden = !((p.state === 'foot' || p.state === 'thrown') && m === 'race');
   $('flash').style.opacity = REDUCE ? 0 : G.flash * 0.6;
+  $('sand').style.opacity = clamp(G.sandT / 1.2, 0, 1) * 0.85;
   if (m === 'result' && G.resultT > 1.3) {
     const key = G.racers.map((r) => r.rank + (r.fin ? 'f' : '')).join(); // ほかの人がゴールしたら表を更新する
     if (key !== HUD.resKey) { HUD.resKey = key; $('rpos').textContent = p.rank;
@@ -200,7 +210,7 @@ const MPERR = { lib: '通信の部品を読み込めませんでした', taken: 
 const UI = {
   room() {
     const on = NET.on, host = NET.host; $('room').hidden = !on; document.body.classList.toggle('mp', on);
-    if (on) { $('rcode').textContent = NET.code; $('rmem').innerHTML = ANIMALS.map((a, i) => { const m = NET.mem.find((x) => x.animal === i); return `<i class="${m ? (m.id === NET.me ? 'me' : 'hu') : 'cpu'}" style="background-image:url(${ICON[a.id]})">${m ? `<b>${m.id + 1}P</b>` : ''}</i>`; }).join(''); }
+    if (on) { $('rcode').textContent = NET.code; $('rmem').innerHTML = NET.mem.slice().sort((x, y) => x.id - y.id).map((m) => `<i class="${m.id === NET.me ? 'me' : 'hu'}" style="background-image:url(${ICON[ANIMALS[m.animal].id]})"><b>${m.id + 1}P</b></i>`).join(''); }
     const go = $('go'); go.disabled = on && !host;
     go.textContent = !on ? 'レースを始める' : host ? (NET.mem.length > 1 ? NET.mem.length + '人でレースを始める' : 'レースを始める') : NET.phase === 'race' ? 'レース中(次から参加)' : '開始を待っています';
     $('mp').hidden = on || !NET.supported();
