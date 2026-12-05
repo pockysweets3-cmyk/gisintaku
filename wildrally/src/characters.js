@@ -76,10 +76,12 @@ async function loadSpellcast() {
   modelSource = 'spellcast';
   return true;
 }
-// which character file: phones get the lighter copy (tools/lite_glb.py, about half the triangles); ?models=full|lite overrides
+// which characters: by default the animals built in code (buildProcedural, nothing to download).
+// ?models=full brings back the Blender file (models/animals.glb.js), ?models=lite its half-triangle copy (tools/lite_glb.py).
 const MQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('models') : null;
-export const modelSet = MQ === 'full' || MQ === 'lite' ? MQ : typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 'lite' : 'full';
+export const modelSet = MQ === 'full' || MQ === 'lite' ? MQ : 'code';
 export async function loadAnimalModels() {
+  if (modelSet === 'code' && !USE_SC) { modelSource = 'code'; modelsLoaded = false; return true; }
   const sc = await loadSpellcast();
   const gltf = sc ? { scene: new THREE.Group() } : await (async () => {
     const { default: b64 } = await (modelSet === 'lite' ? import('../models/animals_lite.glb.js') : import('../models/animals.glb.js'));
@@ -225,36 +227,48 @@ function addExtras(root, P, racketColor, teamColor, height = 1.8) {
   aura.position.y = height * 0.5; aura.scale.set(0.85, height * 0.65, 0.85); root.add(aura); P.aura = aura;
 }
 
+const CODE_K = 0.66;
 function buildProcedural(id, racketColor, teamColor) {
   const c = CHARACTERS[id];
-  const root = new THREE.Group(), body = new THREE.Group(); root.add(body);
+  const root = new THREE.Group(), body = new THREE.Group(), fit = new THREE.Group(); fit.scale.setScalar(CODE_K); fit.add(body); root.add(fit);
+  root.name = 'char_' + id; body.name = 'body'; // names let the look pass (looks.js) treat it as a character: toon shading and ink lines
   const P = { body };
   const fur = M(c.fur), acc = M(c.accent), team = M(teamColor), dark = M(0x15151c), white = M(0xffffff);
-  const W = id === 'goro' ? 1.18 : id === 'kame' ? 1.15 : id === 'penta' ? 1.06 : 1.0;
+  const pupil = M(0x15151c), shine = M(0xffffff); pupil.name = 'pupil'; shine.name = 'eye'; // eyes stay free of ink lines
+  const W = id === 'goro' ? 1.18 : id === 'kame' ? 1.15 : id === 'pao' ? 1.16 : id === 'penta' || id === 'kero' ? 1.06 : 1.0;
 
   // legs + feet
   for (const s of [-1, 1]) {
-    const leg = new THREE.Group(); leg.position.set(s * 0.17 * W, 0.4, 0); body.add(leg);
+    const leg = new THREE.Group(); leg.name = 'leg' + s; leg.position.set(s * 0.17 * W, 0.4, 0); body.add(leg);
     add(leg, ico(0.115, 1), fur, 0, -0.14, 0, 0.9, 1.5, 0.9);
-    const foot = id === 'penta' ? 0xffa21f : id === 'kame' ? 0x6aa85a : 0xffffff;
-    add(leg, ico(0.12, 0), M(foot), 0, -0.32, 0.07, 1.1, 0.6, 1.5);
+    const foot = id === 'penta' ? 0xffa21f : id === 'kame' ? 0x6aa85a : id === 'kero' || id === 'pao' || id === 'pokke' ? c.fur : id === 'hacchi' ? c.accent : 0xffffff;
+    const fl = id === 'pokke' ? 2.3 : id === 'kero' ? 1.9 : id === 'pao' ? 1.0 : 1.5; // kangaroo: long feet, frog: flippers, elephant: round
+    add(leg, ico(0.12, 0), M(foot), 0, -0.32, 0.07 * fl / 1.5, id === 'pao' ? 1.35 : id === 'kero' ? 1.5 : 1.1, id === 'pao' ? 0.9 : 0.6, fl);
     P['leg' + s] = leg;
   }
   // torso + team shirt
   add(body, ico(0.4, 1), fur, 0, 0.78, 0, W, 1.12, W * 0.9);
-  add(body, new THREE.CylinderGeometry(0.41 * W, 0.38 * W, 0.36, 10), team, 0, 0.7, 0, 1, 1, 0.92);
+  add(body, new THREE.CylinderGeometry(0.44 * W, 0.41 * W, 0.36, 16), team, 0, 0.7, 0, 1, 1, 0.92);
   if (id === 'penta' || id === 'mike') add(body, ico(0.26, 1), white, 0, 0.96, 0.22, 0.95, 1.0, 0.45);
+  if (id === 'kero') add(body, ico(0.27, 1), acc, 0, 0.92, 0.2, 1.05, 1.0, 0.5); // pale belly
+  if (id === 'pokke') add(body, ico(0.24, 1), acc, 0, 0.93, 0.25, 1.0, 0.85, 0.45), add(body, new THREE.TorusGeometry(0.17, 0.025, 5, 14, Math.PI), M(0xa86d3e), 0, 0.93, 0.37).rotation.z = Math.PI; // pouch
+  if (id === 'hacchi') for (let i = 0; i < 6; i++) { // six more arms around the hips, curling outward
+    const a = (i / 6) * Math.PI * 2 + 0.5, t = new THREE.Group(); t.position.set(Math.sin(a) * 0.3, 0.32, Math.cos(a) * 0.27); t.rotation.y = a; body.add(t);
+    add(t, ico(0.07, 1), fur, 0, -0.06, 0.08, 1, 0.9, 2.1).rotation.x = 0.55;
+    add(t, ico(0.05, 1), fur, 0, -0.18, 0.24, 1, 1, 1.3);
+    add(t, ico(0.03, 0), acc, 0, -0.12, 0.2, 1, 0.5, 1);
+  }
   if (id === 'kame') { // shell
     add(body, ico(0.44, 1), M(0x4f7a3a), 0, 0.86, -0.22, 1.2, 1.15, 0.8);
     for (let i = 0; i < 5; i++) add(body, new THREE.CylinderGeometry(0.11, 0.11, 0.04, 6), M(0xc8b26a), Math.cos(i * 1.26) * 0.22, 0.92 + Math.sin(i * 1.26) * 0.22, -0.55).rotation.x = Math.PI / 2;
   }
   // head
-  const head = new THREE.Group(); head.position.set(0, 1.38, 0); body.add(head); P.head = head;
+  const head = new THREE.Group(); head.name = 'head'; head.position.set(0, 1.38, 0); body.add(head); P.head = head;
   const hs = id === 'goro' ? 0.42 : 0.38;
   add(head, ico(hs, 1), fur, 0, 0, 0, 1, 0.92, 0.95);
-  for (const s of [-1, 1]) {
-    add(head, ico(0.065, 0), dark, s * 0.14, 0.05, hs * 0.86);
-    add(head, ico(0.022, 0), white, s * 0.13, 0.08, hs * 0.93);
+  if (id !== 'kero') for (const s of [-1, 1]) {
+    add(head, ico(0.065, 0), pupil, s * 0.14, 0.05, hs * 0.86);
+    add(head, ico(0.022, 0), shine, s * 0.13, 0.08, hs * 0.93);
   }
   if (id === 'pyon') {
     add(head, ico(0.05, 0), M(0xff7aa2), 0, -0.06, hs * 0.95);
@@ -275,7 +289,7 @@ function buildProcedural(id, racketColor, teamColor) {
     add(head, ico(0.16, 1), acc, 0, -0.12, hs * 0.78, 1, 0.7, 1.3);
     add(head, ico(0.045, 0), dark, 0, -0.08, hs * 1.15);
     for (const s of [-1, 1]) add(head, new THREE.ConeGeometry(0.13, 0.32, 4), fur, s * 0.2, 0.36, 0).rotation.z = -s * 0.25;
-    const tail = new THREE.Group(); tail.position.set(0, 0.55, -0.35); body.add(tail); P.tail = tail;
+    const tail = new THREE.Group(); tail.position.set(0, 0.55, -0.35); body.add(tail); P.tail = tail; tail.name = 'tail';
     add(tail, ico(0.17, 1), fur, 0, 0.12, -0.2, 0.9, 0.9, 2.0);
     add(tail, ico(0.11, 1), acc, 0, 0.18, -0.5, 0.9, 0.9, 1.2);
   } else if (id === 'mike') {
@@ -286,8 +300,47 @@ function buildProcedural(id, racketColor, teamColor) {
       add(head, new THREE.ConeGeometry(0.12, 0.24, 4), fur, s * 0.22, 0.33, 0).rotation.z = -s * 0.3;
       for (const k of [-1, 1]) add(head, new THREE.BoxGeometry(0.16, 0.01, 0.01), dark, s * 0.24, -0.06 + k * 0.03, hs * 0.85).rotation.z = s * k * 0.15;
     }
-    const tail = new THREE.Group(); tail.position.set(0, 0.5, -0.33); body.add(tail); P.tail = tail;
+    const tail = new THREE.Group(); tail.position.set(0, 0.5, -0.33); body.add(tail); P.tail = tail; tail.name = 'tail';
     add(tail, ico(0.07, 1), acc, 0, 0.25, -0.12, 1, 4.0, 1);
+  } else if (id === 'kero') { // eyes on top, wide smile, flat head
+    head.scale.set(1.18, 0.86, 1.05);
+    for (const s of [-1, 1]) {
+      add(head, ico(0.14, 1), fur, s * 0.17, 0.3, 0.1);
+      add(head, ico(0.1, 1), white, s * 0.17, 0.33, 0.18);
+      add(head, ico(0.055, 0), pupil, s * 0.17, 0.34, 0.26);
+      add(head, ico(0.025, 0), M(0xff7aa2), s * 0.24, -0.08, hs * 0.86, 1.4, 1, 0.6); // cheeks
+    }
+    add(head, new THREE.TorusGeometry(0.2, 0.018, 4, 16, Math.PI * 0.9), dark, 0, -0.04, hs * 0.86).rotation.set(0.25, 0, Math.PI * 1.05);
+  } else if (id === 'pao') { // big ears, trunk, tusks
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Group(); ear.position.set(s * 0.34, 0.06, -0.02); ear.rotation.y = -s * 0.35; head.add(ear);
+      add(ear, ico(0.27, 1), fur, s * 0.12, 0, 0, 1, 1.15, 0.22);
+      add(ear, ico(0.2, 1), acc, s * 0.13, -0.01, 0.03, 1, 1.1, 0.12);
+      P['ear' + s] = ear;
+      add(head, new THREE.ConeGeometry(0.035, 0.18, 6), white, s * 0.12, -0.2, hs * 0.8).rotation.x = Math.PI / 2 + 0.6;
+    }
+    const trunk = new THREE.Group(); trunk.position.set(0, -0.06, hs * 0.85); head.add(trunk); P.trunk = trunk;
+    let seg = trunk;
+    for (let i = 0; i < 4; i++) { // each segment hangs from the last, bending down then curling up at the tip
+      const g = new THREE.Group(); g.position.set(0, i ? -0.11 : 0, i ? 0 : 0.02); g.rotation.x = i === 0 ? -0.2 : i === 3 ? -0.65 : -0.22; seg.add(g);
+      add(g, new THREE.CylinderGeometry(0.075 - i * 0.012, 0.085 - i * 0.012, 0.13, 10), fur, 0, -0.05, 0);
+      seg = g;
+    }
+  } else if (id === 'hacchi') { // tall round head, little puckered mouth
+    add(head, ico(hs, 1), fur, 0, 0.2, -0.06, 1.02, 1.05, 1.0);
+    add(head, new THREE.CylinderGeometry(0.05, 0.07, 0.1, 10), acc, 0, -0.14, hs * 0.92).rotation.x = Math.PI / 2;
+    for (const [x, y, z] of [[-0.15, 0.25, 0.28], [0.15, 0.25, 0.28], [-0.09, 0.42, 0.2], [0.1, 0.42, 0.2]]) add(head, ico(0.04, 0), acc, x, y, z, 1, 1, 0.5); // spots
+  } else if (id === 'pokke') { // tall pointed ears, snout, thick tail
+    add(head, ico(0.16, 1), acc, 0, -0.1, hs * 0.8, 1, 0.75, 1.15);
+    add(head, ico(0.045, 0), dark, 0, -0.04, hs * 1.08);
+    for (const s of [-1, 1]) {
+      const ear = new THREE.Group(); ear.position.set(s * 0.17, 0.28, -0.04); ear.rotation.z = -s * 0.28; head.add(ear);
+      add(ear, ico(0.1, 1), fur, 0, 0.17, 0, 0.75, 2.1, 0.45);
+      add(ear, ico(0.065, 1), acc, 0, 0.17, 0.03, 0.6, 1.8, 0.3);
+      P['ear' + s] = ear;
+    }
+    const tail = new THREE.Group(); tail.position.set(0, 0.42, -0.3); body.add(tail); P.tail = tail; tail.name = 'tail';
+    add(tail, new THREE.ConeGeometry(0.15, 0.85, 10), fur, 0, -0.18, -0.36).rotation.x = -1.25;
   } else if (id === 'kame') {
     add(head, ico(0.2, 1), M(0xa8d98a), 0, -0.1, hs * 0.7, 1.1, 0.7, 0.8);
     add(head, new THREE.TorusGeometry(0.07, 0.015, 3, 8, Math.PI), dark, 0, -0.14, hs * 0.92).rotation.z = Math.PI;
@@ -297,14 +350,15 @@ function buildProcedural(id, racketColor, teamColor) {
 
   // arms (racket in dominant hand)
   const hand = c.hand;
-  const armR = new THREE.Group(); armR.position.set(hand * 0.42 * W, 1.0, 0); body.add(armR);
+  const armR = new THREE.Group(); armR.name = 'armR'; armR.position.set(hand * 0.42 * W, 1.0, 0); body.add(armR);
   add(armR, ico(0.1, 1), fur, 0, -0.2, 0, 0.9, 2.0, 0.9);
   add(armR, ico(0.07, 0), team, 0, -0.38, 0, 1.2, 0.7, 1.2);
-  const racket = buildRacket(racketColor); racket.position.set(0, -0.46, 0.08); racket.rotation.x = -0.4; armR.add(racket);
-  const armL = new THREE.Group(); armL.position.set(-hand * 0.42 * W, 1.0, 0); body.add(armL);
+  const racket = buildRacket(racketColor); racket.name = 'racket'; racket.position.set(0, -0.46, 0.08); racket.rotation.x = -0.4; armR.add(racket);
+  const armL = new THREE.Group(); armL.name = 'armL'; armL.position.set(-hand * 0.42 * W, 1.0, 0); body.add(armL);
   add(armL, ico(0.1, 1), fur, 0, -0.2, 0, 0.9, 2.0, 0.9);
   Object.assign(P, { armR, armL, racket });
 
-  addExtras(root, P, racketColor, teamColor);
+  // same height as the Blender models (about 1.16 m before CHAR_SCALE), so reach and camera feel the same
+  addExtras(root, P, racketColor, teamColor, 1.8 * CODE_K);
   return { root, parts: P };
 }
