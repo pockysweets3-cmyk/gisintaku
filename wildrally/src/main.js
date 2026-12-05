@@ -553,9 +553,9 @@ document.querySelectorAll('#pad button').forEach((b) => {
 });
 function clearTouchAim() { touchAim.on = false; touchAim.ax = touchAim.az = 0; }
 
-// touch: everywhere but the stick is one flick area. Putting a finger down starts the swing (it charges
-// while held); the flick on release picks the shot and where it goes:
-//   tap = flat (a smash on the star), up = topspin, fast up = lob, down = slice, short down = drop;
+// touch: everywhere but the stick is one flick area. Where the finger goes down on the opponent's court is
+// where the ball goes; it starts the swing (charging while held), and the flick on release picks the shot:
+//   tap = flat (a smash on the star), up = topspin, fast up = lob, left/right = slice, down = drop;
 //   left/right of the flick = side of the court, length of an upward flick = depth.
 const FLICK_COL = { top: 'var(--top)', flat: 'var(--flat)', slice: 'var(--slice)', drop: '#46e0c2', lob: 'var(--lob)' };
 const flick = { id: null, sx: 0, sy: 0, t0: 0, trail: [] };
@@ -568,8 +568,9 @@ function flickRead(dx, dy, v) {
   const d = Math.hypot(dx, dy);
   let type, az;
   if (d < 18) { type = 'flat'; az = 0.55; }
+  else if (Math.abs(dx) > Math.abs(dy)) { type = 'slice'; az = 0.25; }
   else if (dy < 0) { type = v > 1.6 ? 'lob' : 'top'; az = clamp(-dy / 110 * 2 - 1, -0.6, 1); }
-  else { type = dy < 75 ? 'drop' : 'slice'; az = type === 'drop' ? -1 : 0.25; }
+  else { type = 'drop'; az = -1; }
   return { type, ax: clamp(dx / 90, -1, 1), az };
 }
 function flickShow(e, r) {
@@ -598,7 +599,10 @@ function applyShot(p, type) {
     try { fz.setPointerCapture(e.pointerId); } catch (_) {}
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {}
     Object.assign(flick, { id: e.pointerId, sx: e.clientX, sy: e.clientY, t0: performance.now(), trail: [] });
-    Object.assign(touchAim, { id: e.pointerId, sx: e.clientX, sy: e.clientY, on: false });
+    Object.assign(touchAim, { id: e.pointerId, sx: e.clientX, sy: e.clientY, on: false, ground: null });
+    // the spot touched, projected onto the court, is the target (kept until the shot is hit)
+    _ray.setFromCamera({ x: (e.clientX / innerWidth) * 2 - 1, y: -(e.clientY / innerHeight) * 2 + 1 }, camera);
+    if (_ray.ray.intersectPlane(_plane, _hit)) { touchAim.ground = { x: _hit.x, z: _hit.z }; touchAim.on = true; }
     dot.classList.add('on'); flickShow(null, null);
     const p = G.players[0]; if (p && !G.autoplay) pressButton(p, 'Y'); // serve: toss / hit. rally: start the swing (a flat until the flick says otherwise)
   });
@@ -607,7 +611,6 @@ function applyShot(p, type) {
     const now = performance.now(); flick.trail.push({ x: e.clientX, y: e.clientY, t: now }); while (flick.trail.length > 12) flick.trail.shift();
     const dx = e.clientX - flick.sx, dy = e.clientY - flick.sy, r = flickRead(dx, dy, flickSpeed(e.clientX, e.clientY, now));
     flickShow(e, r);
-    if (Math.hypot(dx, dy) > 14) { touchAim.on = true; touchAim.ax = r.ax; touchAim.az = r.az; }
   });
   const up = (e) => {
     if (e.pointerId !== flick.id) return;
@@ -615,7 +618,6 @@ function applyShot(p, type) {
     if (G.mode === 'rally') { let n = 0; try { n = +localStorage.getItem('wr.flicks') || 0; localStorage.setItem('wr.flicks', ++n); } catch (_) {} if (n >= 6) $('flickHint').classList.add('gone'); }
     const dx = e.clientX - flick.sx, dy = e.clientY - flick.sy, r = flickRead(dx, dy, flickSpeed(e.clientX, e.clientY, performance.now()));
     const p = G.players[0]; if (!p || G.autoplay || G.mode !== 'rally') return;
-    touchAim.on = true; touchAim.ax = r.ax; touchAim.az = r.az;
     setShot(p, r.type);
   };
   fz.addEventListener('pointerup', up); fz.addEventListener('pointercancel', (e) => { if (e.pointerId === flick.id) { flick.id = null; touchAim.id = null; dot.classList.remove('on'); } });
@@ -625,6 +627,10 @@ function touchGround() {
   if (!touchAim.on) return null;
   const serve = G.mode === 'serve';
   const near = serve ? 2.4 : 2.0, far = serve ? COURT.SL - 0.4 : COURT.HL - 0.5;
+  if (touchAim.ground) { // the touched spot, kept inside the opponent's court (a touch on your own side gives a short ball)
+    const g = touchAim.ground;
+    return { x: clamp(g.x, -(COURT.HW - 0.35), COURT.HW - 0.35), z: clamp(g.z, -far, -near) };
+  }
   return { x: touchAim.ax * (COURT.HW - 0.35), z: -(near + (far - near) * (touchAim.az + 1) / 2) };
 }
 
