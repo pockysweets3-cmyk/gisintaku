@@ -81,13 +81,25 @@ const ICON = {
   LW: '<path d="M7 12.5a4 4 0 010-8 5 5 0 019.5 1 3.5 3.5 0 01.5 7z"/><path d="M12.5 12.5l-3 5h4l-2 4.5"/>',
   EW: '<circle cx="12" cy="12" r="3"/><circle cx="12" cy="12" r="9" stroke-dasharray="3 3.5"/><circle cx="12" cy="3" r="1.6"/><circle cx="20" cy="15" r="1.6"/><circle cx="5" cy="17" r="1.6"/>',
 };
-const icon = (k) => `<svg class="ic" viewBox="0 0 24 24">${ICON[k]}</svg>`;
+Object.assign(ICON, { // 第21版: 獣・刃
+  aB: '<path d="M5 20v-6a7 7 0 0114 0v6l-3-2-2 2-2-2-2 2-2-2z"/><path d="M6 9L4 3l4 3M18 9l2-6-4 3"/><circle cx="9.500" cy="13" r="1"/><circle cx="14.500" cy="13" r="1"/>',
+  sB: '<path d="M4 21v-8a8 8 0 0116 0v8"/><path d="M5 9L2 2l6 4M19 9l3-7-6 4"/><path d="M8 21v-3l2 1 2-1 2 1 2-1v3"/><path d="M8 13l3 1M16 13l-3 1"/>',
+  mB: '<path d="M3 18c2-7 7-10 13-9"/><path d="M13 5l4 4-5 2"/><path d="M17 14l2 5M13 15l1 5M9 16v4"/>',
+  aS: '<path d="M4 20C6 10 12 5 21 4"/><path d="M4 20c8-1 14-6 17-16"/><path d="M3 8l3 1M8 4l1 3"/>',
+  sS: '<path d="M5 21L19 4"/><path d="M19 4l-5 1 4 4z"/><path d="M4 16l5 5M3 21l3-3"/><path d="M9 4v4M7 6h4"/>',
+  mS: '<path d="M2 17h20"/><path d="M6 13l12-6"/><path d="M18 7l-5 0 3 4z"/><path d="M4 21h6M14 21h6"/>',
+  zC: '<path d="M6 21C6 12 8 6 11 3M11 21c0-8 2-13 5-17M16 21c0-7 2-11 5-15"/>',
+  zR: '<path d="M4 9l7-4v14l-7-4z"/><path d="M15 9c1.500 2 1.500 4 0 6M18 6c3 4 3 8 0 12"/>',
+  SS: '<path d="M4 20L20 4M4 4l16 16"/><path d="M20 4l-5 1 4 4zM4 4l1 5 4-4z"/>',
+});
+ICON.BB = ICON.sB; ICON.BS = ICON.aB;
+const icon = (k) => `<svg class="ic" viewBox="0 0 24 24">${ICON[k] || ICON[k[1] === 'B' ? 'aB' : 'aS']}</svg>`;
 
 const audio = createAudio();
 const canvas = $('c');
 const view = createView(THREE, canvas, C, SPELLS, PROP, groundAt);
 const opt = { shake: 1, lessFlash: false, diff: 'normal', fx: true, full: false, els: DEFAULT_ELS.slice() };
-const FORCE_ELS = (() => { const m = location.hash.match(/els=?([1-8])([1-8])([1-8])?/); return m ? [+m[1], +m[2], +(m[3] || m[1])] : null; })(); // 確認用: #els=685 でこの回だけ属性を指定(攻撃・移動・特殊)
+const FORCE_ELS = (() => { const m = location.hash.match(/els=?([1-9a])([1-9a])([1-9a])?/), n = (c) => (c === 'a' ? 10 : +c); return m ? [n(m[1]), n(m[2]), n(m[3] || m[1])] : null; })(); // 確認用: #els=685 でこの回だけ属性を指定(攻撃・移動・特殊)
 // 操作の印: 左クリック・右クリック・Space
 const BADGE = { a: '<i class="ms l"></i>', s: '<i class="ms r"></i>', m: '<kbd>Shift</kbd>', u: '<kbd>Q</kbd>' };
 try { const s = JSON.parse(localStorage.getItem('mixpell') || '{}'); Object.assign(opt, s); } catch (e) { /* 保存なしで動く */ }
@@ -443,7 +455,7 @@ function netFrame(dt) {
 }
 
 // ===== スキル一覧(第16版): それぞれのスキルの効果を、説明・数値・実際に撃つ様子で見る =====
-const ELN = { F: '火', I: '氷', L: '雷', E: '土', W: '風', G: '重力', D: '闇', P: '草' };
+const ELN = { F: '火', I: '氷', L: '雷', E: '土', W: '風', G: '重力', D: '闇', P: '草', B: '獣', S: '刃' };
 const DESC = {
   aF: '当たると爆発する火の玉。まわりの相手も巻きこむ。', aI: '速い氷の槍。当たった相手の足を鈍らせる。', aL: '一瞬で届く雷。当たった相手を少ししびれさせる。', aE: '重い岩。相手を大きく吹き飛ばし、建物や物を壊しやすい。',
   aW: '幅のある風の刃。威力は低いが、相手を押しのける。跳べばよけられる。', aG: '当たった相手を手前へ引き寄せ、少し足を鈍らせる。', aD: '与えたダメージの一部を、自分の体力として吸う。', aP: '速い葉の刃。当たった相手に毒が回る。',
@@ -463,6 +475,17 @@ const DESC = {
   GG: '人も物も吸いこみ続け、最後にはじける。', GD: '狙った場所を押しつぶし、相手をしばらく動けなくする。', GP: '地を走る根。当たった相手の足を止める。',
   DD: '狙った場所を奈落にする。中の相手は足が鈍り、体力を吸われる。', DP: '種を植えつける。しばらくの間、相手の体力を吸い続ける。', PP: '茨の茂みをつくる。入った相手は足を取られ、中では鈍って傷つく。',
 };
+Object.assign(DESC, { // 第21版: 属性ごとの違いをはっきりさせた攻撃と、獣・刃
+  aF: '当たると大きく爆発する火の玉。まわりの相手も巻きこみ、燃やす。', aI: '速い氷の槍。当たった相手の足を長く鈍らせる。',
+  aL: '一瞬で届く雷。当たった相手から近くの相手へ次々に伝い、魔物もまとめて焼く。', aE: '遅くて重い岩。相手を大きく吹き飛ばして一瞬止め、建物をよく壊す。',
+  aG: '当たった相手を手前へ強く引き寄せ、足を鈍らせる。', aD: '壁や障害物をすり抜けて飛ぶ影の弾。与えたダメージの一部を吸う。', aP: '相手を追いかけて曲がる葉。当たると毒。',
+  aB: '小さな魔物を出す。相手を追いかけてかみつく。3体まで。長押しで2体。倒されると消える。', aS: '目の前を横に切り裂く。届く相手・物すべてに当たる。射程は短い。',
+  mB: '飛びかかり、着地でまわりにかみつく。', mS: '一瞬で駆け抜け、通り道の相手を斬る。',
+  sB: '大きな魔物を1体出す。体力が多く、近づいた相手を重い一撃で殴る。', sS: '刃を構える。その間は自分の技の威力が1.2倍になり、当てた相手に裂傷(じわじわ減る)。',
+  zC: '獣化の間の攻撃。大きな爪で目の前をなぎ払う。', zR: '獣化の間の特殊。咆哮でまわりの相手を吹き飛ばし、しびれさせる。',
+  BB: '大きな魔物を呼び出す。', SS: '目の前を十文字に大きく切り裂く。', BS: '裂傷を負わせる使い魔を3体出す。',
+});
+for (const c of 'FILEWGDP') { DESC[c + 'B'] = `${ELN[c]}の力を帯びた使い魔を3体出す。かみつくと${ELN[c]}の効果が乗る。`; DESC[c + 'S'] = `${ELN[c]}をまとった大きな斬撃を飛ばす。人も物も貫いて進む。`; }
 function statsOf(k) {
   const combo = k[0] === k[0].toUpperCase(), d = combo ? POW[k] : SPELLS[k], o = [], zone = d.kind === 'zone' || d.kind === 'tornado', n1 = (v) => +(+v).toFixed(1);
   if (d.dmg) o.push(['威力', zone ? n1(d.dmg) + '×連続' : n1(d.dmg) + (d.aoeDmg ? '+' + n1(d.aoeDmg) : '') + (d.n && (d.kind === 'fan' || d.kind === 'meteor') ? '×' + d.n : '')]);
@@ -499,7 +522,7 @@ function drawBook() {
   $('bkList').querySelectorAll('button').forEach((b) => b.classList.toggle('sel', b.dataset.k === k));
   if (k === 'ULT') {
     const u = ultOf(opt.els);
-    h = `<h3><span class="si" style="--sc:var(--bolt)">${icon('UL')}</span>${u.name}</h3><p>選んだ3つの属性の組み合わせで決まる(どの枠に入れても同じ)。ゲージが満ちたら <kbd>Q</kbd>。組み合わせ技が3つ、強化されて続けて出る。</p>`
+    h = `<h3><span class="si" style="--sc:var(--bolt)">${icon('UL')}</span>${u.name}</h3><p>選んだ3つの属性の組み合わせで決まる(どの枠に入れても同じ)。ゲージが満ちたら <kbd>Q</kbd>。${u.beast ? `魔物に変身する(${C.BEAST_T}秒)。体が大きく、足が速く、打たれ強くなる。攻撃は爪、特殊は咆哮、移動は獣跳びに変わる。` : '組み合わせ技が3つ、強化されて続けて出る。'}</p>`
       + `<div class="bcs">${u.keys.map((q) => `<span class="bc"><span class="si" style="background:${hex(SPELL_COL[q])}">${icon(q)}</span>${SPELLS[q].name}</span>`).join('')}</div>`;
   } else {
     const combo = k[0] === k[0].toUpperCase();

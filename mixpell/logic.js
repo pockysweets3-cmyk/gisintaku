@@ -19,15 +19,15 @@ export const C = {
   // 必殺技(第14版): ゲージが満ちたら撃てる。与えたダメージ・受けたダメージ・時間で溜まる。ラウンドをまたいで持ち越す
   ULT_MAX: 100, ULT_DEAL: 0.4, ULT_TAKE: 0.25, ULT_TIME: 0.4, ULT_WIND: 0.6, ULT_GAP: 0.45, ULT_END: 0.5,
   COUNTDOWN: 3.0, ROUND_END: 3.2,
-  SPAWN_R: 26, PICK_R: 2.4, // 出発点は門の外。PICK_R: 落ちている杖に手が届く距離
+  SPAWN_R: 35, BEAST_T: 12, PICK_R: 2.4, // 出発点は門の外。PICK_R: 落ちている杖に手が届く距離
   LEVEL_H: 2.6, LEVEL_HP: 80, MAX_PROPS: 48,
   HOLD_TIME: 6, THROW_SPEED: 34, SLAM_SPEED: 11,
   LVL: 2.2, STEP_UP: 0.6, GRAV: 30, // 高台1段の高さ、歩いて上がれる段差、落ちる速さ
 };
 
-export const EL_NAMES = ['', '火', '氷', '雷', '土', '風', '重力', '闇', '草'];
-export const NUM_EL = 8;
-const ELC = ['', 'F', 'I', 'L', 'E', 'W', 'G', 'D', 'P'];
+export const EL_NAMES = ['', '火', '氷', '雷', '土', '風', '重力', '闇', '草', '獣', '刃'];
+export const NUM_EL = 10; // 第21版: 獣(召喚と変身)・刃(切り裂く)を追加
+const ELC = ['', 'F', 'I', 'L', 'E', 'W', 'G', 'D', 'P', 'B', 'S'];
 export function spellKey(a, b) { return a <= b ? ELC[a] + ELC[b] : ELC[b] + ELC[a]; }
 
 // 属性は3つ選ぶ(第14版): 攻撃(左クリック)・移動(Shift)・特殊(右クリック。攻撃ではなく、自己強化や相手の状態変化)。
@@ -35,14 +35,16 @@ export function spellKey(a, b) { return a <= b ? ELC[a] + ELC[b] : ELC[b] + ELC[
 // sdmg = 建物へのダメージ
 export const SPELLS = {
   // 攻撃: 軽くて連発できる
-  aF: { key: 'aF', name: '火球', cost: 8, windup: 0.22, recover: 0.24, kind: 'proj', speed: 22, r: 0.6, dmg: 9, aoe: 2.4, aoeDmg: 6, kb: 6, life: 1.4, tier: 1, sdmg: 16, aoeSdmg: 12 },
-  aI: { key: 'aI', name: '氷槍', cost: 6, windup: 0.16, recover: 0.22, kind: 'proj', speed: 38, r: 0.45, dmg: 9, slow: 1.5, kb: 3, life: 0.9, tier: 1, sdmg: 10 },
-  aL: { key: 'aL', name: '雷撃', cost: 7, windup: 0.26, recover: 0.26, kind: 'beam', range: 15, w: 0.8, dmg: 11, chainR: 0, chainDmg: 0, stun: 0.15, kb: 2, tier: 1, sdmg: 10 },
-  aE: { key: 'aE', name: '岩弾', cost: 9, windup: 0.30, recover: 0.28, kind: 'proj', speed: 23, r: 0.75, dmg: 12, kb: 12, life: 1.2, tier: 2, sdmg: 40 },
-  aW: { key: 'aW', name: '風刃', cost: 6, windup: 0.14, recover: 0.20, kind: 'wave', speed: 26, r: 1.1, dmg: 5, kb: 11, life: 0.55, tier: 1, sdmg: 6 },
-  aG: { key: 'aG', name: '重力弾', cost: 8, windup: 0.24, recover: 0.24, kind: 'proj', speed: 23, r: 0.7, dmg: 10, kb: -7, slow: 0.6, life: 1.2, tier: 1, sdmg: 14 },   // 当たった相手を手前へ引き寄せる
-  aD: { key: 'aD', name: '影弾', cost: 7, windup: 0.18, recover: 0.24, kind: 'proj', speed: 27, r: 0.5, dmg: 7, drain: 0.2, kb: 2, life: 1.0, tier: 1, sdmg: 8 },      // 与えた分の半分を吸う
-  aP: { key: 'aP', name: '葉刃', cost: 6, windup: 0.15, recover: 0.20, kind: 'proj', speed: 32, r: 0.45, dmg: 6, pois: 3, kb: 2, life: 0.9, tier: 1, sdmg: 6 },       // 毒(3秒)
+  aF: { key: 'aF', name: '火球', cost: 8, windup: 0.22, recover: 0.24, kind: 'proj', speed: 22, r: 0.6, dmg: 9, aoe: 3.2, aoeDmg: 7, burn: 2, kb: 6, life: 1.4, tier: 1, sdmg: 16, aoeSdmg: 12 },
+  aI: { key: 'aI', name: '氷槍', cost: 6, windup: 0.16, recover: 0.22, kind: 'proj', speed: 38, r: 0.45, dmg: 9, slow: 2.4, kb: 3, life: 0.9, tier: 1, sdmg: 10 },
+  aL: { key: 'aL', name: '雷撃', cost: 7, windup: 0.26, recover: 0.26, kind: 'beam', range: 15, w: 0.8, dmg: 10, chainR: 8, chainDmg: 7, chainN: 3, stun: 0.15, kb: 2, tier: 1, sdmg: 10 },
+  aE: { key: 'aE', name: '岩弾', cost: 9, windup: 0.30, recover: 0.28, kind: 'proj', speed: 21, r: 0.9, dmg: 13, kb: 16, stun: 0.25, life: 1.3, tier: 2, sdmg: 55 },
+  aW: { key: 'aW', name: '風刃', cost: 6, windup: 0.14, recover: 0.20, kind: 'wave', speed: 28, r: 1.2, dmg: 5, kb: 14, life: 0.55, tier: 1, sdmg: 6 },
+  aG: { key: 'aG', name: '重力弾', cost: 8, windup: 0.24, recover: 0.24, kind: 'proj', speed: 23, r: 0.7, dmg: 10, kb: -12, slow: 0.8, life: 1.2, tier: 1, sdmg: 14 },   // 当たった相手を手前へ引き寄せる
+  aD: { key: 'aD', name: '影弾', cost: 7, windup: 0.18, recover: 0.24, kind: 'proj', ghost: true, speed: 23, r: 0.55, dmg: 7, drain: 0.2, kb: 2, life: 1.4, tier: 1, sdmg: 8 },      // 与えた分の半分を吸う
+  aP: { key: 'aP', name: '葉刃', cost: 6, windup: 0.15, recover: 0.20, kind: 'proj', home: 3.2, speed: 24, r: 0.45, dmg: 6, pois: 4, kb: 2, life: 1.3, tier: 1, sdmg: 6 },       // 毒(3秒)
+  aB: { key: 'aB', name: '使い魔', cost: 12, windup: 0.20, recover: 0.24, kind: 'summon', prop: 'imp', dist: 1.7, max: 3, dmg: 4, kb: 3, tier: 1 },                 // 小さな魔物を出す。相手を追いかけてかみつく(3体まで)
+  aS: { key: 'aS', name: '斬撃', cost: 5, windup: 0.14, recover: 0.20, kind: 'cone', range: 4.8, half: 0.95, dmg: 13, kb: 5, tier: 1, sdmg: 30 },                    // 目の前を横に切り裂く。届く相手・物すべてに当たる
   // 特殊: 攻撃ではない。自己強化(buff)か、相手の状態を変える。待ち時間(cd)がある
   sF: { key: 'sF', name: '焔纏い', cost: 28, windup: 0.30, recover: 0.25, kind: 'buff', el: 1, dur: 6, cd: 11, tier: 0 },          // 自分の技の威力が上がり、当てた相手が燃える
   sI: { key: 'sI', name: '凍気', cost: 28, windup: 0.30, recover: 0.25, kind: 'buff', el: 2, dur: 5, cd: 11, r: 5.5, tier: 0 },    // まわりの相手の足を鈍らせ続ける
@@ -52,6 +54,8 @@ export const SPELLS = {
   sG: { key: 'sG', name: '重力の枷', cost: 30, windup: 0.35, recover: 0.30, kind: 'curse', el: 6, r: 9, slow: 3, lock: 3, cd: 11, tier: 0 }, // まわりの相手を重くする: 足が鈍り、移動スキルを封じ、宙にいれば落とす
   sD: { key: 'sD', name: '闇隠れ', cost: 28, windup: 0.25, recover: 0.20, kind: 'buff', el: 7, dur: 4.5, cd: 12, tier: 0 },        // 姿を消す(攻撃すると解ける)
   sP: { key: 'sP', name: '光合成', cost: 30, windup: 0.35, recover: 0.25, kind: 'buff', el: 8, dur: 5, cd: 12, heal: 6, tier: 0 }, // 体力がじわじわ戻り、火・毒・種が消える
+  sB: { key: 'sB', name: '大獣召喚', cost: 30, windup: 0.40, recover: 0.30, kind: 'summon', prop: 'ogre', one: true, dist: 2.4, cd: 14, dmg: 15, kb: 13, sdmg: 40, tier: 0 }, // 大きな魔物を1体出す。体力が多く、重い一撃で殴る
+  sS: { key: 'sS', name: '刃の構え', cost: 28, windup: 0.25, recover: 0.20, kind: 'buff', el: 10, dur: 6, cd: 12, pois: 3, tier: 0 },   // 自分の技の威力が上がり、当てた相手に裂傷(じわじわ減る)
   // 移動: 魔力は使わず、待ち時間(cd)で回す。回避を兼ねる
   mF: { key: 'mF', name: '爆炎跳び', cost: 0, kind: 'dash', dist: 8, time: 0.30, iframe: 0.16, cd: 2.0, aoe: 2.8, dmg: 10, kb: 10, sdmg: 10, tier: 1 }, // 出発点で爆発
   mI: { key: 'mI', name: '氷滑り', cost: 0, kind: 'dash', dist: 7.5, time: 0.42, iframe: 0.20, cd: 1.6, pillar: true, tier: 0 },                // 出発点に氷の柱を残す
@@ -61,6 +65,15 @@ export const SPELLS = {
   mG: { key: 'mG', name: '引力跳び', cost: 0, kind: 'dash', dist: 7, time: 0.30, iframe: 0.20, cd: 2.0, quake: 5, dmg: 6, kb: -11, stun: 0.3, sdmg: 0, fwd: true, tier: 1 }, // 着地でまわりを引き寄せ、一瞬止める
   mD: { key: 'mD', name: '影潜り', cost: 0, kind: 'dash', dist: 7.5, time: 0.50, iframe: 0.50, cd: 2.3, tier: 0 },                                              // 動いている間ずっと無敵
   mP: { key: 'mP', name: '蔓跳び', cost: 0, kind: 'dash', dist: 7, time: 0.30, iframe: 0.18, cd: 2.6, heal: 4, tier: 0 },                                       // 体力が少し戻る
+  mB: { key: 'mB', name: '獣跳び', cost: 0, kind: 'dash', dist: 8, time: 0.28, iframe: 0.20, cd: 2.0, quake: 2.6, dmg: 9, kb: 8, sdmg: 10, fwd: true, tier: 1 }, // 飛びかかり、着地でかみつく
+  mS: { key: 'mS', name: '一閃', cost: 0, kind: 'blink', dist: 7.5, dmg: 12, stun: 0, kb: 3, cd: 2.3, fwd: true, tier: 1 },                                   // 一瞬で駆け抜け、通り道を斬る
+  // 獣化(獣を3つそろえた必殺技)の間だけ使う技
+  zC: { key: 'zC', name: '獣の爪', cost: 0, windup: 0.25, recover: 0.20, kind: 'cone', range: 5.2, half: 1.0, dmg: 17, kb: 9, tier: 2, sdmg: 50 },
+  zR: { key: 'zR', name: '咆哮', cost: 0, windup: 0.25, recover: 0.30, kind: 'nova', r: 7, dmg: 9, kb: 13, stun: 0.5, cd: 4, tier: 2 },
+  // 獣・刃を含む組み合わせ技(必殺技の中で出る)
+  BB: { key: 'BB', name: '獣王の群れ', cost: 30, windup: 0.4, recover: 0.3, kind: 'summon', prop: 'ogre', dist: 2.6, dmg: 15, kb: 13, sdmg: 40, tier: 2 },
+  SS: { key: 'SS', name: '十文字斬り', cost: 26, windup: 0.3, recover: 0.3, kind: 'cone', range: 8.5, half: 1.25, dmg: 26, kb: 10, tier: 2, sdmg: 70 },
+  BS: { key: 'BS', name: '牙の群れ', cost: 28, windup: 0.3, recover: 0.3, kind: 'summon', prop: 'imp', n: 3, dist: 2.0, dmg: 5, kb: 3, el: 10, tier: 1 },
   // 組み合わせ技: 2つの属性の組み合わせ(同じ属性2つは固有の技)。第14版からは必殺技の中でだけ出る
   FF: { key: 'FF', els: [1, 1], name: '大火球', cost: 30, windup: 0.42, recover: 0.30, kind: 'proj', speed: 21, r: 0.9, dmg: 28, aoe: 4.4, aoeDmg: 20, kb: 12, life: 2.4, tier: 2, sdmg: 40, aoeSdmg: 30 },
   II: { key: 'II', els: [2, 2], name: '氷槍の雨', cost: 30, windup: 0.26, recover: 0.32, kind: 'fan', n: 5, spread: 0.44, speed: 34, r: 0.45, dmg: 8, slow: 2.0, kb: 3, life: 0.8, tier: 1, sdmg: 10 },
@@ -102,11 +115,20 @@ export const SPELLS = {
   EP: { key: 'EP', name: '癒しの大樹', cost: 30, windup: 0.35, recover: 0.30, kind: 'summon', prop: 'tree', one: true, dist: 2.4, range: 5.5, heal: 3.5, tier: 0 },
   WP: { key: 'WP', name: '毒花粉', cost: 22, windup: 0.20, recover: 0.30, kind: 'cone', range: 10, half: 0.75, dmg: 5, kb: 4, pois: 5, slow: 1.5, tier: 1, sdmg: 0 },
 };
+// 獣・刃 × もとの8属性: 相手の属性の効果が乗る(群れのかみつき / 飛ぶ大斬撃)
+export const RIDER = [null, { burn: 2.5 }, { slow: 2.2 }, { stun: 0.35 }, { stun: 0.2 }, { slow: 0.6 }, { slow: 1.2 }, { drain: 0.5 }, { pois: 4 }, null, { pois: 3 }];
+{ const KAN = ['', '炎', '氷', '雷', '岩', '嵐', '重', '闇', '森'];
+  for (let x = 1; x <= 8; x++) {
+    const kb = x === 6 ? -9 : x === 4 || x === 5 ? 14 : 8;
+    SPELLS[ELC[x] + 'B'] = { key: ELC[x] + 'B', name: KAN[x] + 'の群れ', cost: 28, windup: 0.3, recover: 0.3, kind: 'summon', prop: 'imp', n: 3, dist: 2.0, dmg: 5, kb: 3, el: x, tier: 1 };
+    SPELLS[ELC[x] + 'S'] = { key: ELC[x] + 'S', name: KAN[x] + '断ち', cost: 26, windup: 0.3, recover: 0.3, kind: 'wave', speed: 30, r: 2.4, dmg: 20, kb, life: 0.7, tier: 2, sdmg: 40, ...RIDER[x] };
+  } }
 export const SPELL_KEYS = [];
 for (let a = 1; a <= NUM_EL; a++) for (let b = a; b <= NUM_EL; b++) SPELL_KEYS.push(spellKey(a, b));
 export const ATK_KEYS = ELC.slice(1).map((c) => 'a' + c), MOVE_KEYS = ELC.slice(1).map((c) => 'm' + c), SPC_KEYS = ELC.slice(1).map((c) => 's' + c);
 for (const k of [...SPELL_KEYS, ...ATK_KEYS, ...MOVE_KEYS, ...SPC_KEYS]) if (!SPELLS[k]) throw new Error('スキルが足りない: ' + k);
-export const ALL_KEYS = [...ATK_KEYS, ...SPC_KEYS, ...SPELL_KEYS, ...MOVE_KEYS];
+export const BEAST_KEYS = ['zC', 'zR'];
+export const ALL_KEYS = [...ATK_KEYS, ...SPC_KEYS, ...SPELL_KEYS, ...MOVE_KEYS, ...BEAST_KEYS];
 // 第9版: どの技も「構え」を長くして連射を下げる(攻撃は最低0.30秒、特殊は最低0.42秒)。放ったあとの戻りも長め
 for (const k of [...ATK_KEYS, ...SPELL_KEYS]) {
   const sp = SPELLS[k], atk = k[0] === 'a';
@@ -130,6 +152,7 @@ for (const k of [...ATK_KEYS, ...SPELL_KEYS]) {
   }
   POW[k] = o;
 }
+POW.zC = { ...SPELLS.zC, pow: true, dmg: 22, cost: 0 }; POW.zR = { ...SPELLS.zR, pow: true };
 const defOf = (key, pow) => (pow && POW[key]) || SPELLS[key];
 // 属性3つ(攻撃・移動・特殊の順)→ それぞれのスキル
 export function skillsOf(a, b, c) { return { atk: 'a' + ELC[a], mov: 'm' + ELC[b], spc: 's' + ELC[c ?? a] }; }
@@ -137,9 +160,10 @@ export const DEFAULT_ELS = [1, 5, 3];
 // ステージに置くアイテム(第15版): 触れると取れ、しばらくするとまた出る。first = ラウンドが始まってから最初に出るまでの秒数
 export const ITEMS = { hp: { amt: 35, respawn: 40, first: 0 }, mana: { amt: 40, respawn: 20, first: 0 }, ult: { amt: 25, respawn: 35, first: 12 } };
 // 必殺技: 3つの属性の組み合わせだけで決まる(どの枠に入れたかは関係ない)。小さい順に並べ、3組の組み合わせ技を続けて放つ
-const ULT_KAN = ['', '炎', '氷', '雷', '岩', '嵐', '重', '闇', '森'];
+const ULT_KAN = ['', '炎', '氷', '雷', '岩', '嵐', '重', '闇', '森', '獣', '刃'];
 export function ultOf(els) {
   const t = els.slice(0, 3).sort((x, y) => x - y);
+  if (t[0] === 9 && t[2] === 9) return { els: t, keys: [], hitEls: t, name: '獣化', beast: true }; // 獣を3つそろえた時だけ: 魔物に変身する
   return { els: t, keys: [spellKey(t[0], t[1]), spellKey(t[1], t[2]), spellKey(t[0], t[2])], hitEls: [t[0], t[1], t[2]], name: '極・' + t.map((i) => ULT_KAN[i]).join('') };
 }
 
@@ -156,8 +180,12 @@ export const PROP = {
   spire: { r: 0.8, hp: 45, mass: 2, life: 5, dmg: 18, sdmg: 25, push: 0 },   // 影の檻の柱
   totem: { r: 0.7, hp: 40, mass: 2, life: 9, dmg: 16, sdmg: 20, push: 0 },   // 雷の樹: 近くの相手に雷を落とす
   tree: { r: 1.0, hp: 110, mass: 3, life: 9, dmg: 24, sdmg: 40, push: 0 },   // 癒しの大樹: 近くの持ち主を回復
+  imp: { r: 0.45, hp: 12, mass: 0.6, life: 6.5, dmg: 8, sdmg: 5, push: 0 },     // 使い魔(小型): 弱いが速い
+  ogre: { r: 1.1, hp: 85, mass: 3, life: 14, dmg: 30, sdmg: 40, push: 0 },    // 大獣(大型): 遅いが硬く、一撃が重い
 };
-const FIXED = { golem: 1, pillar: 1, spire: 1, totem: 1, tree: 1 }; // 出した人が置いた物(岩の輪や瓦礫嵐では動かさない)
+// 歩いて殴る魔物(ゴーレム・使い魔・大獣): 速さ、殴るまでの溜め、次までの間、ダメージのもとになる技
+export const MON = { golem: { speed: 4.4, wind: 0.4, cd: 1.3, key: 'IE' }, imp: { speed: 7.4, wind: 0.22, cd: 0.8, key: 'aB' }, ogre: { speed: 4.6, wind: 0.45, cd: 1.4, key: 'sB' } };
+const FIXED = { golem: 1, pillar: 1, spire: 1, totem: 1, tree: 1, imp: 1, ogre: 1 }; // 出した人が置いた物(岩の輪や瓦礫嵐では動かさない)
 
 export const DIFF = {
   easy:   { react: 0.50, aimErr: 0.24, dodgeP: 0.12, gap: [1.3, 2.4], smart: 0.35, lead: 0.3, loadGap: 0.34, notice: 0.4 },
@@ -201,7 +229,7 @@ export function createMatch(opt = {}) {
       x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, kx: 0, kz: 0,
       face: 0, aim: 0, aimDist: 12, aimY: null, lockSlope: 0,
       hp: C.HP, mana: C.MANA, alive: true, fallT: 0,
-      slots: [1, 1, 1], ult: 0, ultI: 0, ultKeys: null, ultEls: null, ultBuf: 0, spcCd: 0, lockT: 0, bt: [0, 0, 0, 0, 0, 0, 0, 0, 0], // bt[属性] = その属性の自己強化の残り時間
+      slots: [1, 1, 1], ult: 0, ultI: 0, ultKeys: null, ultEls: null, ultBuf: 0, spcCd: 0, lockT: 0, bt: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], beastT: 0, // bt[属性] = その属性の自己強化の残り時間
       state: 'idle', stT: 0, spell: null, lockAim: null, chT: 0, pow: false, holdA: false, holdB: false,
       dodgeCd: 0, iframe: 0, slowT: 0, stunT: 0,
       dx: 0, dz: 0, lastHitBy: -1, lastHitT: -99, lastSpell: 'FF',
@@ -274,7 +302,7 @@ function settle(s, o, r, px, pz, dt) {
   } else o.y = g;
   return [wall, land];
 }
-const propH = (p) => (FIXED[p.kind] ? 3.2 : 1.5); // 物体の背の高さ(当たり判定用)
+const propH = (p) => (p.kind === 'imp' ? 1.3 : FIXED[p.kind] ? 3.2 : 1.5); // 物体の背の高さ(当たり判定用)
 
 // ---- ステージ: 浮島の立体の街。中央の高台、四隅の2段テラス、坂、低い植え込み。4人の出発点から見て同じ形 ----
 function buildStage(s) {
@@ -319,6 +347,9 @@ function buildStage(s) {
   sym8(23.5, 30.6, 2.5, 1.2, (x, z, hw, hd, v) => { const u = v(1, 0); T(x, z, hw, hd, L, u[0], u[1], 0, 'ramp'); });
   // 翼の間: 回廊の壁ぎわの壇(1.1m。跳べば乗れる)
   sym8(21, 6.5, 2, 1.5, (x, z, hw, hd) => T(x, z, hw, hd, 1.1, 0, 0, 0, 'dais'));
+  // 第21版: 外まわりの廊下を壁で区切る(幅3.4mの戸口つき)。見通しを短くして、部屋ごとの戦いにする
+  sym8(24.8, 35.7, 0.5, 2.5, (x, z, hw, hd) => T(x, z, hw, hd, WALL, 0, 0, 0, 'iwall'));
+  sym8(24.8, 43.1, 0.5, 1.5, (x, z, hw, hd) => T(x, z, hw, hd, WALL, 0, 0, 0, 'iwall'));
   rebuildHeights(s);
   const B = (x, z, hw, hd, levels, kind) => s.blocks.push({ id: s.nextId++, x, z, hw, hd, levels, maxLevels: levels, hp: levels * C.LEVEL_HP, kind, y0: hAt(s, x, z), dead: false });
   B(0, 0, 1.1, 1.1, 2, 'crystal');                                                         // 祭壇の大結晶
@@ -368,7 +399,7 @@ function startRound(s) {
   buildStage(s);
   const rot = Math.floor(rnd(s) * 4) * Math.PI / 2;
   for (const e of s.ents) {
-    const a = rot + e.id * Math.PI / 2;
+    const a = rot + e.id * Math.PI / 2 + Math.PI / 4; // 第21版: 4つの隅の間から、ばらばらに始まる
     e.x = Math.cos(a) * C.SPAWN_R; e.z = Math.sin(a) * C.SPAWN_R; e.y = hAt(s, e.x, e.z); e.vy = 0; e.aimY = null;
     e.vx = e.vz = e.kx = e.kz = 0;
     e.face = e.aim = a + Math.PI; e.aimDist = 12;
@@ -376,7 +407,7 @@ function startRound(s) {
     e.state = 'idle'; e.stT = 0; e.spell = null; e.lockAim = null; e.chT = 0; e.pow = false;
     e.dodgeCd = 0; e.iframe = 0; e.slowT = 0; e.stunT = 0; e.jumpBuf = 0; e.outT = 0; e.pickCd = 0;
     e.slots = e.els.slice(); Object.assign(e, skillsOf(e.els[0], e.els[1], e.els[2])); // 杖は毎ラウンド、自分のものに戻る
-    e.bt.fill(0); e.spcCd = 0; e.lockT = 0; e.ultKeys = null; e.ultBuf = 0; // 必殺技のゲージ(e.ult)は持ち越す
+    e.bt.fill(0); e.beastT = 0; e.spcCd = 0; e.lockT = 0; e.ultKeys = null; e.ultBuf = 0; // 必殺技のゲージ(e.ult)は持ち越す
     e.lastHitBy = -1; e.lastHitT = -99; e.castBuf = 0; e.dodgeBuf = 0; e.hitFlash = 0; e.held = -1; e.holdT = 0; e.burnT = 0; e.orbitT = 0; e.rootT = 0; e.blindT = 0; e.poisT = 0; e.leechT = 0; e.healAcc = 0;
     e.bot = newBot(s, e.human ? 'hard' : s.diff);
   }
@@ -501,6 +532,8 @@ function hurt(s, tg, by, dmg, dirx, dirz, kb, spell, opt) {
   if (tg.iframe > 0) { s.events.push({ t: 'evade', id: tg.id, x: tg.x, z: tg.z }); return false; }
   const src = s.ents[by];
   if (src && src !== tg && src.bt[1] > 0) { dmg *= 1.3; tg.burnT = Math.max(tg.burnT, 1.5); tg.burnBy = by; tg.burnKey = spell; } // 焔纏い
+  if (src && src !== tg && src.bt[10] > 0) { dmg *= 1.2; tg.poisT = Math.max(tg.poisT, SPELLS.sS.pois); tg.poisBy = by; tg.poisKey = spell; } // 刃の構え: 裂傷
+  if (tg.beastT > 0) { dmg *= 0.6; kb *= 0.5; }                                                                                     // 獣化: 打たれ強い
   const armor = tg.bt[4] > 0; if (armor) { dmg *= 0.5; kb *= 0.2; }                                                                 // 岩鎧
   dmg = Math.round(dmg);
   tg.hp -= dmg;
@@ -540,6 +573,7 @@ function heal(s, e, amt) {
 }
 
 function kill(s, e, by, how, spell) {
+  if (e.beastT > 0) { e.beastT = 0; Object.assign(e, skillsOf(e.slots[0], e.slots[1], e.slots[2])); s.events.push({ t: 'beast', id: e.id, on: false, x: e.x, z: e.z, y: e.y }); }
   if (!e.alive) return;
   e.alive = false; e.hp = Math.min(e.hp, 0); e.state = 'idle'; e.spell = null; e.pow = false; e.chT = 0;
   release(s, e);
@@ -623,8 +657,14 @@ function fire(s, e) {
     }
   } else if (sp.kind === 'summon') {
     if (sp.one) for (const q of s.props) if (q.kind === sp.prop && q.owner === e.id) q.hp = 0; // 1人1体
-    const p = addProp(s, sp.prop, e.x + cx * sp.dist, e.z + cz * sp.dist, e.id);
-    if (p) p.face = a;
+    if (sp.cd && e.state !== 'ult') e.spcCd = sp.cd;
+    const cnt = sp.n ? sp.n : sp.max && sp.pow ? 2 : 1; let p = null; // 群れは横に並べて出す。使い魔は溜めると2体
+    for (let i = 0; i < cnt; i++) {
+      const o = (i - (cnt - 1) / 2) * 1.3;
+      p = addProp(s, sp.prop, e.x + cx * sp.dist - cz * o, e.z + cz * sp.dist + cx * o, e.id);
+      if (p) { p.face = a; p.el = sp.el || 0; if (cnt > 1 && sp.n) p.pow = true; }
+    }
+    if (sp.max) { const mine = s.props.filter((q) => !q.dead && q.kind === sp.prop && q.owner === e.id && q.hp > 0); for (let i = 0; i < mine.length - sp.max; i++) mine[i].hp = 0; } // 上限を超えたら古い順に消える
     if (p && sp.launch) { // 岩石転がし: 出した岩がそのまま前へ転がる(止まったあとは壁として残る)
       p.vx = cx * sp.launch; p.vz = cz * sp.launch; p.hot = true; p.thrownBy = e.id; p.thrownT = 0; p.spell = sp.key;
       s.events.push({ t: 'shove', pid: p.id, by: e.id, x: p.x, z: p.z });
@@ -641,6 +681,7 @@ function fire(s, e) {
   } else if (sp.kind === 'nova') { // 自分のまわり全部
     s.events.push({ t: 'nova', id: e.id, x: e.x, z: e.z, r: sp.r, spell: sp.key });
     aoe(s, e.x, e.z, sp.r, sp.dmg, sp.kb, e.id, sp.key, -1, 0, -1, sp, e.y);
+    if (sp.cd && e.state !== 'ult') e.spcCd = sp.cd;
   } else if (sp.kind === 'telek') {
     telek(s, e, sp, cx, cz);
   } else if (sp.kind === 'cage') { // 狙った場所(近くに相手がいればその相手)を柱の輪で囲む
@@ -874,16 +915,24 @@ function fireBeam(s, e, sp, cx, cz, m) {
   if (hitE) {
     if (hurt(s, hitE, e.id, sp.dmg, cx, cz, sp.kb, sp.key, sp)) ids.push(hitE.id);
     pts[1] = [hitE.x, hitE.z, hitE.y + 1.2];
-    let c = null, cd = sp.chainR;
-    for (const o of s.ents) {
-      if (!o.alive || o.id === e.id || o === hitE || Math.abs(o.y - hitE.y) > 3) continue;
-      const d = hyp(o.x - hitE.x, o.z - hitE.z);
-      if (d < cd) { cd = d; c = o; }
+    // 連鎖: 当たった相手から、近くの相手へ次々に伝う(chainN 回まで。同じ相手には1回)
+    let from = hitE; const seen = new Set([hitE.id]);
+    for (let hop = 0; hop < (sp.chainN || 1) && sp.chainR > 0; hop++) {
+      let c = null, cd = sp.chainR;
+      for (const o of s.ents) {
+        if (!o.alive || o.id === e.id || seen.has(o.id) || Math.abs(o.y - from.y) > 3) continue;
+        const d = hyp(o.x - from.x, o.z - from.z);
+        if (d < cd) { cd = d; c = o; }
+      }
+      if (!c) break;
+      pts.push([c.x, c.z, c.y + 1.2]); seen.add(c.id);
+      if (hurt(s, c, e.id, sp.chainDmg, c.x - from.x, c.z - from.z, sp.kb, sp.key, { stun: sp.stun * 0.5 })) ids.push(c.id);
+      from = c;
     }
-    if (c && sp.chainR > 0) {
-      pts.push([c.x, c.z, c.y + 1.2]);
-      if (hurt(s, c, e.id, sp.chainDmg, c.x - hitE.x, c.z - hitE.z, sp.kb, sp.key, { stun: sp.stun * 0.5 })) ids.push(c.id);
-    }
+  }
+  if ((hitE || hitP) && sp.chainR > 0) { // 当たった所の近くにいる、ほかの人の魔物にも伝う
+    const hx = pts[1][0], hz = pts[1][1];
+    for (const q of s.props) { if (q.dead || q === hitP || !MON[q.kind] || q.owner === e.id || hyp(q.x - hx, q.z - hz) > sp.chainR) continue; q.hp -= sp.chainDmg; q.lastBy = e.id; pts.push([q.x, q.z, q.y + 0.8]); }
   }
   s.events.push({ t: 'beam', id: e.id, pts, hit: ids, spell: sp.key, pow: !!sp.pow });
 }
@@ -1041,7 +1090,7 @@ function botThink(s, e) {
   if (b.strafeT <= 0) { b.strafe = rnd(s) < 0.5 ? -1 : 1; b.strafeT = 0.8 + rnd(s) * 1.8; b.range = 8 + rnd(s) * 7; }
   const tgMargin = s.arenaR - hyp(tg.x, tg.z); // (相手を島の外へ押し出せるかの目安なので、島のふちのまま)
   const hunt = tgMargin < 6 && margin0(s, e) > tgMargin + 1 && P.smart > 0.5;
-  const ak = SPELLS[e.atk], reach = ak.kind === 'beam' ? ak.range : ak.kind === 'wave' ? ak.speed * ak.life : 30; // 攻撃が届く間合いに入る
+  const ak = SPELLS[e.atk], reach = ak.kind === 'beam' ? ak.range : ak.kind === 'cone' ? ak.range + 0.6 : ak.kind === 'summon' ? 12 : ak.kind === 'wave' ? ak.speed * ak.life : 30; // 攻撃が届く間合いに入る
   const f = clamp((d - Math.min(hunt ? 4.5 : b.range, reach * 0.75)) / 4, -1, 1);
   let mx = ux * f - uz * b.strafe * 0.8, mz = uz * f + ux * b.strafe * 0.8;
   // 段差や建物でまっすぐ行けず、近づきたい(または射線が通らない)ときは、坂を回る道をたどる
@@ -1172,9 +1221,9 @@ function botThink(s, e) {
   } else if (e.state === 'idle' && e.stunT <= 0) {
     b.holdT = 0;
     { // 必殺技と特殊: 状況が合えば使う
-      const k = SPELLS[e.spc], el = k.el, near = d < 16;
+      const k = SPELLS[e.spc], el = k.el || (e.spc === 'sB' ? 9 : e.spc === 'zR' ? 11 : 0), near = d < 16;
       let nd = 1e9; for (const o of s.ents) if (o.alive && o.id !== e.id) nd = Math.min(nd, hyp(o.x - e.x, o.z - e.z));
-      const want = el === 2 ? nd < k.r : el === 6 ? nd < k.r - 1.5 : el === 8 ? e.hp < C.HP * 0.7 : el === 4 ? d < 12 || e.hp < 60 : el === 7 ? near || e.hp < 50 : near;
+      const want = el === 11 ? nd < 6 : el === 10 ? d < 9 : el === 2 ? nd < k.r : el === 6 ? nd < k.r - 1.5 : el === 8 ? e.hp < C.HP * 0.7 : el === 4 ? d < 12 || e.hp < 60 : el === 7 ? near || e.hp < 50 : near;
       if (e.ult >= C.ULT_MAX && d < 15 && s.phase === 'fight' && rnd(s) < 0.02 + P.smart * 0.06 && !losBlocked(s, e.x, e.z, tg.x, tg.z, e.y, tg.y)) inp.ult = true;
       else if (e.spcCd <= 0 && e.mana >= k.cost + 8 && want && s.phase === 'fight' && rnd(s) < 0.01 + P.smart * 0.04) { inp.special = true; b.castT = Math.max(b.castT, 0.5); }
     }
@@ -1358,7 +1407,8 @@ function updateEnt(s, e, inp) {
 
   let mx = inp.mx, mz = inp.mz;
   const ml = hyp(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
-  let speedMul = (e.held >= 0 ? 0.8 : 1) * (e.bt[3] > 0 ? 1.35 : 1);
+  if (e.beastT > 0) { e.beastT -= dt; if (e.beastT <= 0) { e.beastT = 0; Object.assign(e, skillsOf(e.slots[0], e.slots[1], e.slots[2])); if (e.state !== 'idle' && SPELLS[e.spell] && e.spell[0] === 'z') { e.state = 'idle'; e.spell = null; e.pow = false; e.chT = 0; } s.events.push({ t: 'beast', id: e.id, on: false, x: e.x, z: e.z, y: e.y }); } }
+  let speedMul = (e.held >= 0 ? 0.8 : 1) * (e.bt[3] > 0 ? 1.35 : 1) * (e.beastT > 0 ? 1.3 : 1);
 
   if (e.stunT > 0) {
     e.stunT -= dt; mx = mz = 0; speedMul = 0;
@@ -1416,9 +1466,17 @@ function updateEnt(s, e, inp) {
     }
     if (e.state === 'idle' && e.ultBuf > 0 && e.ult >= C.ULT_MAX && e.held < 0 && s.phase === 'fight') { // 必殺技の始まり
       const u = ultOf(e.slots);
+      if (u.beast) { // 獣化: 魔物に変身する。攻撃は爪、特殊は咆哮、移動は獣跳びに変わり、足が速く打たれ強い
+        e.beastT = C.BEAST_T; e.ult = 0; e.ultBuf = 0; e.castBuf = 0; e.bt[7] = 0; e.atk = 'zC'; e.spc = 'zR'; e.mov = 'mB'; e.spcCd = 0; e.dodgeCd = 0;
+        heal(s, e, 25); e.iframe = Math.max(e.iframe, 0.7); e.state = 'recover'; e.stT = 0.6; e.spell = null; e.face = e.aim;
+        s.events.push({ t: 'ult', id: e.id, els: u.els, keys: [], name: u.name, x: e.x, z: e.z, y: e.y, ang: e.aim, beast: true });
+        s.events.push({ t: 'beast', id: e.id, on: true, x: e.x, z: e.z, y: e.y });
+        aoe(s, e.x, e.z, 5, 8, 14, e.id, 'zR', -1, 0, -1, { stun: 0.4 }, e.y);
+      } else {
       e.state = 'ult'; e.stT = C.ULT_WIND; e.ult = 0; e.ultI = 0; e.ultKeys = u.keys; e.ultEls = u.hitEls; e.ultBuf = 0; e.castBuf = 0; e.spell = null; e.bt[7] = 0;
       e.iframe = Math.max(e.iframe, C.ULT_WIND); e.face = e.aim;
       s.events.push({ t: 'ult', id: e.id, els: u.els, keys: u.keys, name: u.name, x: e.x, z: e.z, y: e.y, ang: e.aim });
+      }
     }
     if (e.state === 'idle' && e.castBuf > 0 && s.phase === 'fight') {
       if (e.held >= 0) throwHeld(s, e); // つかんでいる間は、撃つ = 投げる
@@ -1507,6 +1565,11 @@ function updateProjs(s) {
       continue;
     }
     p.y += p.vy * C.DT; // 狙った高さへまっすぐ飛ぶ
+    if (sp.home) { // 追いかける弾: 前方にいる近い相手へ、少しずつ曲がる
+      let tg = null, td = 14; const v = hyp(p.vx, p.vz) || 1;
+      for (const e of s.ents) { if (!e.alive || e.id === p.owner || e.bt[7] > 0) continue; const dx = e.x - p.x, dz = e.z - p.z, d = hyp(dx, dz); if (d < td && (dx * p.vx + dz * p.vz) / (d * v || 1) > 0.3) { td = d; tg = e; } }
+      if (tg) { const want = Math.atan2(tg.z - p.z, tg.x - p.x), cur = Math.atan2(p.vz, p.vx); let da = want - cur; da = Math.atan2(Math.sin(da), Math.cos(da)); const na = cur + clamp(da, -sp.home * C.DT, sp.home * C.DT); p.vx = Math.cos(na) * v; p.vz = Math.sin(na) * v; p.vy += ((tg.y + 1.2 - p.y) * 3 - p.vy) * Math.min(1, 6 * C.DT); }
+    }
     const boom = (skipE, skipB) => { if (sp.aoe) explodeAt(s, p.x, p.z, sp, p.owner, skipE, skipB, p.y - 1.1); else s.events.push({ t: 'impact', x: p.x, z: p.z, y: p.y - 1.2, spell: p.spell }); dead = true; };
     for (const e of s.ents) {
       if (!e.alive || e.id === p.owner || e.iframe > 0 || p.y < e.y - 0.3 || p.y > e.y + 2.6) continue;
@@ -1519,11 +1582,11 @@ function updateProjs(s) {
       if (hyp(w.x - p.x, w.z - p.z) > p.r + w.r) continue;
       w.hp -= sp.dmg; w.lastBy = p.owner; boom(-1, -1); break;
     }
-    if (!dead) for (const b of s.blocks) {
+    if (!dead && !sp.ghost) for (const b of s.blocks) { // (ghost = 壁や障害物をすり抜ける弾)
       if (b.dead || blockDist(b, p.x, p.z) > p.r * 0.6 || p.y > b.y0 + b.levels * C.LEVEL_H) continue; // 屋根より上は越えていく
       hitBlock(s, b, sp.sdmg, p.x, p.z); boom(-1, b.id); break;
     }
-    if (!dead && p.y < hAt(s, p.x, p.z) + 0.12) boom(-1, -1); // 地面や段の壁に当たる
+    if (!dead && !sp.ghost && p.y < hAt(s, p.x, p.z) + 0.12) boom(-1, -1); // 地面や段の壁に当たる
     if (!dead && p.life <= 0) { if (sp.aoe) explodeAt(s, p.x, p.z, sp, p.owner, -1, -1, p.y - 1.1); else s.events.push({ t: 'fizzle', x: p.x, z: p.z, y: p.y - 1.2, spell: p.spell }); dead = true; }
     if (!dead && (hyp(p.x, p.z) > C.ARENA_R + 14 || p.y < -8)) dead = true;
     if (dead) s.projs.splice(i, 1);
@@ -1592,22 +1655,23 @@ function updateProps(s) {
     if (p.life <= 0 || p.hp <= 0) { breakProp(s, p); continue; }
     if (p.hot) p.thrownT += dt;
     // ゴーレム: 持ち主以外のいちばん近い相手へ歩いて殴る
-    if (p.kind === 'golem' && !p.hot) {
+    const M = MON[p.kind];
+    if (M && !p.hot) {
       let tg = null, td = 1e9;
       for (const e of s.ents) { if (!e.alive || e.id === p.owner) continue; const d = hyp(e.x - p.x, e.z - p.z); if (d < td) { td = d; tg = e; } }
       if (tg && s.phase === 'fight') {
         const ux = (tg.x - p.x) / (td || 1), uz = (tg.z - p.z) / (td || 1), reach = p.r + C.RADIUS + 0.6;
         p.face = Math.atan2(uz, ux);
-        const k = 1 - Math.exp(-6 * dt), go = p.wind > 0 || td < reach * 0.8 ? 0 : 4.4;
+        const k = 1 - Math.exp(-6 * dt), go = p.wind > 0 || td < reach * 0.8 ? 0 : M.speed;
         p.vx += (ux * go - p.vx) * k; p.vz += (uz * go - p.vz) * k;
         if (p.wind > 0) {
           p.wind -= dt;
           if (p.wind <= 0) {
-            const sp = SPELLS.IE;
-            if (td < reach + 0.9 && Math.abs(tg.y - p.y) < 1.6) hurt(s, tg, p.owner, sp.dmg, ux, uz, sp.kb, 'IE');
-            s.events.push({ t: 'golemHit', pid: p.id, x: p.x + ux * 1.3, z: p.z + uz * 1.3 }); p.cd = 1.3;
+            const sp = SPELLS[M.key];
+            if (td < reach + 0.9 && Math.abs(tg.y - p.y) < 1.6) hurt(s, tg, p.owner, sp.dmg * (p.pow && p.kind !== 'golem' ? 1.3 : 1), ux, uz, sp.kb, M.key, (p.el && RIDER[p.el]) || undefined);
+            s.events.push({ t: 'golemHit', pid: p.id, kind: p.kind, x: p.x + ux * (p.r + 0.4), z: p.z + uz * (p.r + 0.4) }); p.cd = M.cd;
           }
-        } else if (td < reach && p.cd <= 0) { p.wind = 0.4; s.events.push({ t: 'golemWind', pid: p.id }); }
+        } else if (td < reach && p.cd <= 0) { p.wind = M.wind; s.events.push({ t: 'golemWind', pid: p.id }); }
       } else { p.vx *= 0.9; p.vz *= 0.9; }
     } else {
       const fr = Math.exp(-(p.hot ? 0.5 : 3.2) * dt); p.vx *= fr; p.vz *= fr;
@@ -1652,8 +1716,8 @@ function updateProps(s) {
       const vn = p.vx * n[0] + p.vz * n[1];
       if (vn < 0) { p.vx -= n[0] * vn * 1.25; p.vz -= n[1] * vn * 1.25; p.vx *= 0.5; p.vz *= 0.5; }
     }
-    if (p.kind === 'golem') {
-      if (touching && p.wind <= 0) { p.stuckT += dt; if (p.stuckT > 0.5 && p.cd <= 0) { hitBlock(s, touching, SPELLS.IE.sdmg, p.x, p.z); s.events.push({ t: 'golemHit', pid: p.id, x: p.x, z: p.z }); p.cd = 1.0; p.stuckT = 0; } }
+    if (M && SPELLS[M.key].sdmg) {
+      if (touching && p.wind <= 0) { p.stuckT += dt; if (p.stuckT > 0.5 && p.cd <= 0) { hitBlock(s, touching, SPELLS[M.key].sdmg, p.x, p.z); s.events.push({ t: 'golemHit', pid: p.id, kind: p.kind, x: p.x, z: p.z }); p.cd = 1.0; p.stuckT = 0; } }
       else if (!touching) p.stuckT = 0;
     }
     // 飛んできた物体が人に当たる

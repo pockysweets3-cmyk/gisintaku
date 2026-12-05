@@ -9,6 +9,8 @@ export const ELCOL = {
   6: { core: 0xf0e8ff, main: 0x8f7bff, dark: 0x2f1f7a }, // 重力
   7: { core: 0xf0c8ff, main: 0xb04ad0, dark: 0x2a1038 }, // 闇
   8: { core: 0xf0ffd0, main: 0x7fd04a, dark: 0x2f6a24 }, // 草
+  9: { core: 0xffe0d0, main: 0xe0553f, dark: 0x5a1a14 }, // 獣
+  10: { core: 0xffffff, main: 0xd3dde8, dark: 0x4a5568 }, // 刃
 };
 export const SPELL_COL = { FF: 0xff7a2f, II: 0x7fdcff, LL: 0xffd93b, FI: 0xe8f4ff, FL: 0xff5a2a, IL: 0x9fe8ff, EE: 0xc9a070, FE: 0xff8a3a, IE: 0x9fd8e8, LE: 0xc9b3ff, WW: 0xb8f5d0, FW: 0xffa040, IW: 0xcdefff, LW: 0xfff07a, EW: 0xd8b890,
   sF: 0xff9a4a, sI: 0xa9e6ff, sL: 0xffe86a, sE: 0xcaa67a, sW: 0xc6f7dc, sG: 0xa99bff, sD: 0xb48fd8, sP: 0x9fe070,
@@ -16,6 +18,10 @@ export const SPELL_COL = { FF: 0xff7a2f, II: 0x7fdcff, LL: 0xffd93b, FI: 0xe8f4f
   aG: 0x9f8bff, mG: 0xb3a3ff, GG: 0x8f7bff, FG: 0xff8a6a, IG: 0xa9c8ff, LG: 0xc9b3ff, EG: 0xb8a0d8, WG: 0xc0d0ff,
   aD: 0xc07fe0, mD: 0xa98fc8, DD: 0xa070c8, GD: 0x9080e0, FD: 0xd06ab0, ID: 0x9fb8e8, LD: 0xd080f0, ED: 0xa893c8, WD: 0x9a8fb0,
   aP: 0x8fd85a, mP: 0xa8e070, PP: 0x6fbe4a, GP: 0x9ab870, DP: 0xa8c85a, FP: 0xffa23a, IP: 0x9fe0c0, LP: 0xd8e85a, EP: 0x7fd070, WP: 0xc8d85a };
+// 獣・刃(第21版)の技の色。もとの8属性との組み合わせ技は、2つの色の中間
+Object.assign(SPELL_COL, { aB: 0xe0553f, sB: 0xc8452f, mB: 0xf07a5a, aS: 0xd3dde8, sS: 0xe6eef6, mS: 0xf2f6fa, zC: 0xff6a4a, zR: 0xff8a5a, BB: 0xd0402a, SS: 0xe8f0f8, BS: 0xe09a90 });
+{ const mix = (a, b) => (((a >> 16 & 255) + (b >> 16 & 255)) >> 1) << 16 | (((a >> 8 & 255) + (b >> 8 & 255)) >> 1) << 8 | ((a & 255) + (b & 255)) >> 1;
+  'FILEWGDP'.split('').forEach((c, i) => { SPELL_COL[c + 'B'] = mix(ELCOL[i + 1].main, 0xe0553f); SPELL_COL[c + 'S'] = mix(ELCOL[i + 1].main, 0xf0f4f8); }); }
 // 弾の尾、当たったとき、じわじわ効くダメージの色
 const TRAIL = { aG: [0x8f7bff, 0xffffff], aD: [0xc04fd0, 0x5a2a8a], aP: [0x8fd85a, 0xe8ffc0], DP: [0x9ac04a, 0xc04fd0], FD: [0xb04ad0, 0xff7ae0], GP: [0x7fa860, 0xd8b890] };
 const DOTC = { aP: 0x8fd85a, WP: 0xc8d85a, DP: 0xc04fd0, DD: 0xa070c8, PP: 0x6fbe4a, GG: 0x8f7bff };
@@ -333,7 +339,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
   // (x, y, z): 演出の中心(世界の座標。杖の先)。「まぶしさを減らす」では出さない
   const SP_DUR = [0, 0.42, 0.5, 0.14, 0.4, 0.34, 0.5, 0.46, 0.5], SP_WHITE = [0, 0.4, 0.6, 0.55, 0.15, 0.2, 0.5, 0.2, 0.3];
   const isU = (o) => !!o.pow && !!o.spell && o.spell[0] !== 'a'; // 必殺技から出たもの(長押しの攻撃は「少し強い」だけで、演出はつけない)
-  const BUFFC = [0, 0xff8a3a, 0x9fe8ff, 0xffe86a, 0xcaa67a, 0xc6f7dc, 0xa99bff, 0x8f5fe0, 0x8fd85a];
+  const BUFFC = [0, 0xff8a3a, 0x9fe8ff, 0xffe86a, 0xcaa67a, 0xc6f7dc, 0xa99bff, 0x8f5fe0, 0x8fd85a, 0xe0553f, 0xe6eef6];
   function special(el, x, z, y = 1.2, hex = 0xffffff) {
     if (opt.lessFlash || !SP_DUR[el]) return false;
     const q = fxs.sp; q.type = el; q.t = 0; q.dur = SP_DUR[el]; q.seed = Math.random() * 50; q.col.copy(col(hex));
@@ -450,6 +456,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     collar: new THREE.TorusGeometry(0.3, 0.09, 6, 10),
   };
   const spriteMat = () => new THREE.SpriteMaterial({ map: texGlow, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
+  const hornMat0 = new THREE.MeshLambertMaterial({ color: 0xf2e6c8, flatShading: true }), BEASTC = new THREE.Color(0x7a1f1a), BEASTD = new THREE.Color(0x3a0f10);
   function makeMage(i) {
     const c = MAGE_COL[i], cLight = new THREE.Color(c).lerp(new THREE.Color(0xffffff), 0.55).getHex(), cDark = new THREE.Color(c).multiplyScalar(0.62).getHex();
     const robeMat = new THREE.MeshLambertMaterial({ color: c, flatShading: true }), hatMat = new THREE.MeshLambertMaterial({ color: cDark, flatShading: true });
@@ -471,8 +478,10 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     const halo = new THREE.Sprite(spriteMat()); halo.scale.setScalar(1.1); orb.add(halo);
     const hand2 = add(G.hand, skin, -0.5, 1.05, 0.2);
     root.scale.setScalar(0.88); // 人の背丈を約1.8mに(帽子を除く)
+    const horns = new THREE.Group(); horns.visible = false; root.add(horns); // 獣化の間だけ出る角と牙
+    for (const sg of [-1, 1]) { const h = new THREE.Mesh(ico, hornMat0); h.position.set(sg * 0.42, 2.25, 0.05); h.scale.set(0.12, 0.5, 0.12); h.rotation.z = -sg * 0.6; h.castShadow = true; horns.add(h); const f = new THREE.Mesh(ico, hornMat0); f.position.set(sg * 0.14, 1.52, 0.42); f.scale.set(0.05, 0.14, 0.05); f.rotation.x = Math.PI; horns.add(f); }
     root.visible = false; scene.add(root);
-    return { root, body, hat, staff, orb, oa, ob, halo, hand2, robeMat, hatMat, shake: 0, shakeDir: [1, 0], sy: 1, sr: 0, sz: 0, sp: 0, tw: 0, h2: 0, lean: 0, leanZ: 0, gone: false, popT: 0, win: 0 };
+    return { root, body, hat, staff, orb, oa, ob, halo, hand2, robeMat, hatMat, horns, col0: c, colD: cDark, bk: 0, shake: 0, shakeDir: [1, 0], sy: 1, sr: 0, sz: 0, sp: 0, tw: 0, h2: 0, lean: 0, leanZ: 0, gone: false, popT: 0, win: 0 };
   }
   const mages = [0, 1, 2, 3].map(makeMage);
   let hiddenId = -1; // カメラが寄りすぎたとき、自分を隠す
@@ -858,6 +867,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
   const boulderMat = new THREE.MeshLambertMaterial({ color: 0x7d6a58, flatShading: true }), crateMat = new THREE.MeshLambertMaterial({ map: texCrate });
   const golemIce = iceMat, golemRock = new THREE.MeshLambertMaterial({ color: 0x5d6470, flatShading: true });
   const eyeGlow = new THREE.MeshBasicMaterial({ color: 0x7ff0ff });
+  const impMat = new THREE.MeshLambertMaterial({ color: 0x9a3f5a, flatShading: true }), ogreMat = new THREE.MeshLambertMaterial({ color: 0x7c4a36, flatShading: true }), monDark = new THREE.MeshLambertMaterial({ color: 0x3a2230, flatShading: true }), hornMat = new THREE.MeshLambertMaterial({ color: 0xf2e6c8, flatShading: true }), monEye = new THREE.MeshBasicMaterial({ color: 0xffd34a });
   const barrelGeo = new THREE.CylinderGeometry(0.5, 0.5, 1.1, 12), barrelMat = new THREE.MeshLambertMaterial({ color: 0xd0452e }), barrelBand = new THREE.MeshLambertMaterial({ color: 0xf2c230 });
   function makeProp(p) {
     const g = new THREE.Group(), o = { g, y: 0, t: 0, kind: p.kind, pw: -1 };
@@ -889,6 +899,18 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       o.armR = new THREE.Group(); o.armR.position.set(-0.98, 1.6, 0); o.body.add(o.armR); add(ico, golemRock, 0, -0.55, 0, 0.36, 0.62, 0.36, o.armR);
       o.armL = new THREE.Group(); o.armL.position.set(0.98, 1.6, 0); o.body.add(o.armL); add(ico, golemRock, 0, -0.55, 0, 0.36, 0.62, 0.36, o.armL);
     }
+    else if (p.kind === 'imp' || p.kind === 'ogre') { // 使い魔(小さく素早い)・大獣(大きく重い): 角のある二本足の魔物。首輪が持ち主の色
+      const big = p.kind === 'ogre', rig = new THREE.Group(); rig.scale.setScalar(big ? 1.25 : 0.5); g.add(rig);
+      const skinM = big ? ogreMat : impMat;
+      add(box, monDark, 0.35, 0.35, 0, 0.4, 0.7, 0.46, rig); add(box, monDark, -0.35, 0.35, 0, 0.4, 0.7, 0.46, rig);
+      o.body = new THREE.Group(); rig.add(o.body);
+      add(ico, skinM, 0, 1.25, 0, 0.92, 0.82, 0.7, o.body); add(ico, skinM, 0, 2.08, 0.1, 0.56, 0.5, 0.52, o.body);
+      add(ico, hornMat, 0.34, 2.62, 0.05, 0.11, 0.36, 0.11, o.body).rotation.z = -0.35; add(ico, hornMat, -0.34, 2.62, 0.05, 0.11, 0.36, 0.11, o.body).rotation.z = 0.35;
+      add(sph, monEye, 0.17, 2.14, 0.5, 0.09, 0.07, 0.06, o.body).castShadow = false; add(sph, monEye, -0.17, 2.14, 0.5, 0.09, 0.07, 0.06, o.body).castShadow = false;
+      const band = add(G.collar, new THREE.MeshLambertMaterial({ color: MAGE_COL[p.owner] ?? 0xffffff }), 0, 1.74, 0, 1.3, 1.3, 1.3, o.body); band.rotation.x = Math.PI / 2;
+      o.armR = new THREE.Group(); o.armR.position.set(-0.98, 1.6, 0); o.body.add(o.armR); add(ico, monDark, 0, -0.6, 0, 0.34, 0.7, 0.34, o.armR);
+      o.armL = new THREE.Group(); o.armL.position.set(0.98, 1.6, 0); o.body.add(o.armL); add(ico, monDark, 0, -0.6, 0, 0.34, 0.7, 0.34, o.armL);
+    }
     g.position.set(p.x, 0, p.z); g.scale.setScalar(0.01); scene.add(g); propMeshes.set(p.id, o); return o;
   }
   function dropProp(pid) { const o = propMeshes.get(pid); if (o) { scene.remove(o.g); if (o.mat) o.mat.dispose(); propMeshes.delete(pid); } }
@@ -905,7 +927,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     m.position.y = 0.08; m.visible = false; m.renderOrder = 6; scene.add(m); circles.push(m);
   }
   // 属性ごとの形: 星形の角の数で見分けがつく。特殊スキルは文字の帯が2つ目の属性の色
-  const SIDES = { F: 3, I: 6, L: 10, E: 4, W: 8, G: 9, D: 7, P: 5 }, ELI = { F: 1, I: 2, L: 3, E: 4, W: 5, G: 6, D: 7, P: 8 };
+  const SIDES = { F: 3, I: 6, L: 10, E: 4, W: 8, G: 9, D: 7, P: 5, B: 11, S: 12 }, ELI = { F: 1, I: 2, L: 3, E: 4, W: 5, G: 6, D: 7, P: 8, B: 9, S: 10 };
   const styleCache = new Map(), DEF_ST = { sides: 6, hex2: 0xffffff, seed: 0, big: false };
   const ZST = { tornado: { sides: 8, hex2: 0xffffff, seed: 0.3 }, storm: { sides: 10, hex2: 0xffffff, seed: 0.5 }, hole: { sides: 9, hex2: 0xf0e8ff, seed: 0.1 }, abyss: { sides: 7, hex2: 0xf0c8ff, seed: 0.7 }, thorns: { sides: 5, hex2: 0xf0ffd0, seed: 0.2 }, blaze: { sides: 3, hex2: 0xfff1c9, seed: 0.4 }, blizzard: { sides: 6, hex2: 0xffffff, seed: 0.6 }, mist: { sides: 7, hex2: 0xc8b8e0, seed: 0.8 } };
   function circStyle(key) {
@@ -1149,6 +1171,16 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       }
       case 'beam': { const key = ev.from ? 'LP' : ev.spell; bolt(ev.pts, isU(ev) ? 0.42 : key === 'aL' ? 0.24 : 0.3, BOLTC[key] || 0x8f6bff, isU(ev) ? 6 : key === 'aL' ? 1 : 3, isU(ev) ? 1.7 : 1); if (isU(ev)) { const q = ev.pts[ev.pts.length - 1]; if (ev.id === meId) pulse(0, 0.012); shockAt(q[0], 1.2, q[1], 0.03); } break; }
       case 'cone': {
+        if (ev.spell === 'aS' || ev.spell === 'SS' || ev.spell === 'zC') { // 切り裂く: 煙ではなく、弧を描く白い閃き(獣の爪は赤い3本)
+          const claw = ev.spell === 'zC', hex = claw ? 0xff7a5a : 0xf2f6fa, arcs = claw ? 3 : ev.spell === 'SS' ? 2 : 1, yb = (ev.y || 0) + 1.15;
+          for (let k = 0; k < arcs; k++) for (let i = 0; i < 22; i++) {
+            const u = i / 21 - 0.5, a = ev.ang + u * 2 * ev.half * (k % 2 ? -1 : 1), rr = ev.range * (0.62 + 0.3 * Math.cos(u * 2.2)) - k * 0.5, cx = Math.cos(a), cz = Math.sin(a);
+            streaks.add(ev.x + cx * rr, yb + (claw ? (k - 1) * 0.45 : arcs > 1 ? (k ? u : -u) * 1.6 : u * 0.5), ev.z + cz * rr, cx * 5 - cz * 9 * Math.sign(u || 1), R(0.6), cz * 5 + cx * 9 * Math.sign(u || 1), 0.16 + Math.random() * 0.1, 0.13, hex, 0, 1.6);
+            if (i % 3 === 0) glow.add(ev.x + cx * rr, yb, ev.z + cz * rr, cx * 6, R(1.5), cz * 6, 0.2, 0.5, 0.08, 0xffffff, 0, 3);
+          }
+          flashLight(ev.x + Math.cos(ev.ang) * 2, ev.z + Math.sin(ev.ang) * 2, 7, hex, 0.18, 0.5);
+          break;
+        }
         const n = 46;
         for (let i = 0; i < n; i++) {
           const a = ev.ang + R(ev.half), cx = Math.cos(a), cz = Math.sin(a), pull = ev.spell === 'WG', v = (9 + Math.random() * 16) * (pull ? -0.7 : 1), st = pull ? ev.range * (0.5 + Math.random() * 0.5) : 1.0;
@@ -1250,6 +1282,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       }
       case 'propBreak': {
         dropProp(ev.pid); if (ev.quiet) break;
+        if (ev.kind === 'imp' || ev.kind === 'ogre') { const big = ev.kind === 'ogre'; burstSmoke(ev.x, big ? 1.2 : 0.5, ev.z, big ? 9 : 4, 2, 0x6a2a3a, big ? 1.1 : 0.6, 0.7); shockRing(ev.x, ev.z, big ? 2.4 : 1.0, 0xe0553f, 0.3); break; }
         if (ev.kind === 'pillar' || ev.kind === 'golem') {
           for (let i = 0; i < 18; i++) glow.add(ev.x + R(0.7), Math.random() * 3, ev.z + R(0.7), R(6), R(4) + 2, R(6), 0.35 + Math.random() * 0.3, 0.6, 0.05, i % 2 ? 0x9fe8ff : 0xffffff, 18, 1);
           burstSmoke(ev.x, 0.5, ev.z, 4, 2, 0xd8f2ff, 0.8, 0.7); if (ev.kind === 'golem') rockBurst(ev.x, ev.z, 5, golemRock, 0.4);
@@ -1267,8 +1300,14 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       case 'shove': shockRing(ev.x, ev.z, 1.6, 0xffffff, 0.2, 0.8); break;
       case 'thud': hitMark(ev.x, 1.0, ev.z, 1.3, 0xffe2a0); burstSmoke(ev.x, 0.6, ev.z, 5, 3, 0xcbb89a, 0.9, 0.8); break;
       case 'slam': hitMark(ev.x, 1.3, ev.z, 2.0, 0xffffff); burstSmoke(ev.x, 1.0, ev.z, 7, 4, 0xcbb89a, 1.1, 0.9); break;
+      case 'beast': {
+        const c = 0xe0553f; shockRing(ev.x, ev.z, ev.on ? 6 : 2.5, c, 0.45); flashBall(ev.x, 1.4, ev.z, ev.on ? 2.6 : 1.2, ev.on ? 0xffb09a : 0xffffff, 0.2);
+        if (ev.on) { burstSmoke(ev.x, 1, ev.z, 14, 5, 0x5a1a14, 1.2, 0.9); flashLight(ev.x, ev.z, 14, c, 0.8, 1.2); for (let i = 0; i < 26; i++) streaks.add(ev.x + R(0.8), 0.2, ev.z + R(0.8), R(5), 5 + Math.random() * 9, R(5), 0.4 + Math.random() * 0.3, 0.1, i % 2 ? c : 0xffd34a, -4, 1.2); }
+        break;
+      }
       case 'golemWind': { const o = propMeshes.get(ev.pid); if (o) o.pw = 0; break; }
-      case 'golemHit': shockRing(ev.x, ev.z, 1.9, 0x9fe8ff, 0.25, 0.9); for (let i = 0; i < 8; i++) glow.add(ev.x, 1.2, ev.z, R(7), R(4) + 2, R(7), 0.25, 0.5, 0.05, 0xbfefff, 12, 1); break;
+      case 'golemHit': if (ev.kind === 'imp' || ev.kind === 'ogre') { const big = ev.kind === 'ogre'; shockRing(ev.x, ev.z, big ? 2.2 : 0.9, 0xff8a5a, 0.22, 0.6); for (let i = 0; i < (big ? 10 : 4); i++) glow.add(ev.x, 0.9, ev.z, R(6), R(3) + 2, R(6), 0.22, big ? 0.5 : 0.3, 0.05, 0xffc08a, 12, 1); break; }
+        shockRing(ev.x, ev.z, 1.9, 0x9fe8ff, 0.25, 0.9); for (let i = 0; i < 8; i++) glow.add(ev.x, 1.2, ev.z, R(7), R(4) + 2, R(7), 0.25, 0.5, 0.05, 0xbfefff, 12, 1); break;
       case 'blockHit': burstSmoke(ev.x, 1.2, ev.z, 3, 2, 0xcbb89a, 0.7, 0.6); for (let i = 0; i < 5; i++) glow.add(ev.x, 1.3, ev.z, R(5), R(4) + 2, R(5), 0.22, 0.35, 0.05, 0xffe2a0, 12, 1); break;
       case 'blockBreak': {
         const o = blockMeshes.get(ev.bid); if (!o) break;
@@ -1398,6 +1437,9 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       }
       if (e.fallT > 0) { m.gy = 0; Y0 = 0; } else { m.gy = Math.abs(e.y - (m.gy || 0)) > 3 ? e.y : (m.gy || 0) + (e.y - (m.gy || 0)) * k25; Y0 = m.gy; } // 坂は細かい段なので、なめらかに追う
       m.root.position.set(x, ty + Y0, z);
+      { const bt = e.beastT > 0 ? 1 : 0; if (m.bk !== bt || bt) { m.bk += (bt - m.bk) * k12; if (Math.abs(m.bk - bt) < 0.005) m.bk = bt; // 獣化: 体が大きく、赤黒くなり、角が出る
+          m.root.scale.setScalar(0.88 + 0.55 * m.bk); m.horns.visible = m.bk > 0.3; m.robeMat.color.setHex(m.col0).lerp(BEASTC, m.bk); m.hatMat.color.setHex(m.colD).lerp(BEASTD, m.bk);
+          if (bt) floorLight(x, z, 7, 0xe0553f, 0.5 + 0.2 * Math.sin(time * 8)); } }
       if (!(e.fallT > 0)) m.root.rotation.set(0, Math.PI / 2 - e.face, 0);
       m.sr += (tStaff - m.sr) * k25; m.staff.rotation.x = m.sr;
       m.sz += (tSz - m.sz) * k25; m.staff.rotation.z = m.sz; m.sp += (tSp - m.sp) * k25; m.staff.position.y = 1.12 + m.sp; m.h2 += (tH2 - m.h2) * k25; m.hand2.position.y = 1.05 + m.h2;
@@ -1519,7 +1561,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       o.y += (ty - o.y) * (1 - Math.exp(-14 * dt));
       const ex = p.hot ? (alpha - 1) * C.DT : 0, x = p.x + p.vx * ex, z = p.z + p.vz * ex;
       o.g.position.set(x, o.y + Y0, z); o.g.scale.setScalar(Math.max(0.01, backOut(Math.min(1, o.t / 0.22))));
-      if (p.kind === 'golem' && !held && !p.hot) {
+      if ((p.kind === 'golem' || p.kind === 'imp' || p.kind === 'ogre') && !held && !p.hot) {
         o.g.rotation.set(0, Math.PI / 2 - p.face, 0);
         const sp = Math.hypot(p.vx, p.vz), w = Math.sin(time * 9 + p.id);
         o.body.position.y = Math.abs(w) * 0.1 * Math.min(1, sp / 3); o.body.rotation.z = w * 0.06 * Math.min(1, sp / 3);
