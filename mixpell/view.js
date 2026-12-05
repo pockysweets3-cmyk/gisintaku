@@ -1390,9 +1390,9 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       case 'slam': hitMark(ev.x, 1.3, ev.z, 2.0, 0xffffff); burstSmoke(ev.x, 1.0, ev.z, 7, 4, 0xcbb89a, 1.1, 0.9); break;
       case 'rend': { // 次元斬: 一瞬暗くなり、細い線が空間を走る → 少しおいて、線が開いて断つ
         const cx = Math.cos(ev.ang), cz = Math.sin(ev.ang), y = (ev.y || 0) + 1.2, dur = ev.delay + 0.35, hold = ev.delay / dur;
-        cutLine(ev.x, y, ev.z, ev.ang, ev.len, 0xffffff, dur, 0.06, 1.6, hold);
-        for (let i = 0; i < 9; i++) { const u = 3 + Math.random() * (ev.len - 6), off = R(4.5), a = ev.ang + R(1.4), l = 5 + Math.random() * 7; cutLine(ev.x + cx * u - cz * off - Math.cos(a) * l / 2, y + R(1.2) + 0.4, ev.z + cz * u + cx * off - Math.sin(a) * l / 2, a, l, i % 3 ? 0xffffff : 0xd3dde8, dur * (0.75 + Math.random() * 0.25), 0.03, 0.35, hold); }
-        flashLight(ev.x + cx * 6, ev.z + cz * 6, 16, 0xe6eef6, ev.delay, 0.7);
+        cutLine(ev.x, y, ev.z, ev.ang, ev.len, 0xffffff, dur, 0.14, 1.8, hold);
+        for (let i = 0; i < 9; i++) { const u = 3 + Math.random() * (ev.len - 6), off = R(4.5), a = ev.ang + R(1.4), l = 5 + Math.random() * 7; cutLine(ev.x + cx * u - cz * off - Math.cos(a) * l / 2, y + R(1.2) + 0.4, ev.z + cz * u + cx * off - Math.sin(a) * l / 2, a, l, i % 3 ? 0xffffff : 0xd3dde8, dur * (0.75 + Math.random() * 0.25), 0.06, 0.4, hold); }
+        flashLight(ev.x + cx * 6, ev.z + cz * 6, 9, 0xe6eef6, ev.delay, 0.2);
         if (ev.id === meId) { special(10, ev.x + cx * 8, ev.z + cz * 8, 1.2, 0xffffff); pulse(0, 0.014); }
         break;
       }
