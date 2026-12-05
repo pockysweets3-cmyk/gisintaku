@@ -6,7 +6,7 @@
 //   catch   : armed, grabs the next ball that comes near and lets the player choose when to send it back
 import * as THREE from '../vendor/three.module.min.js';
 import { fx } from './fx.js';
-import { CHAR_SCALE } from './characters.js';
+import { CHAR_SCALE, REACH_BONUS } from './characters.js';
 
 export const WILD = {
   mike:   { name: '九つ身の分身',   kind: 'instant', color: 0xffb05a, ink: 0x2a1a10, dur: 7,  snd: 'thunder' },
@@ -20,7 +20,7 @@ export const WILD = {
   hacchi: { name: '八本腕ラッシュ', kind: 'shot',    color: 0x3ec1c9, ink: 0x062a2e, snd: 'shrink' },
   pokke:  { name: 'おなかポケット', kind: 'catch',   color: 0xffb347, ink: 0x2a1604, dur: 8,  snd: 'thunder' },
 };
-export const GIANT = 2.0;      // 超巨大化: scale (on top of CHAR_SCALE)
+export const GIANT = 1.85;     // 超巨大化: scale (on top of CHAR_SCALE)
 const CLONE_R = 1.35;          // 分身: how near the ball must pass a clone
 const KERO_R = 6.5;            // ベロキャッチ: tongue reach
 const HOLD_KERO = 0.9, HOLD_POKKE = 2.6;
@@ -71,8 +71,8 @@ export function moveMul(p) {
   if (p.pouchT > 0) m *= 2.1;
   return m;
 }
-export function reachMul(p) { return p.giant > 0 ? 2.3 : 1; }
-export function yMaxAdd(p) { return (p.giant > 0 ? 2.6 : 0) + (p.ch.trait === 'hop' ? 0.9 : 0); }
+export function reachMul(p) { return (p.giant > 0 ? 2.3 : 1) * REACH_BONUS; }
+export function yMaxAdd(p) { return 0.15 + (p.giant > 0 ? 2.6 : 0) + (p.ch.trait === 'hop' ? 0.9 : 0); } // +0.15: bigger bodies reach a little higher
 export function powerMul(p) { return p.giant > 0 ? 1.25 : 1; }
 
 // ---------- using the move ----------

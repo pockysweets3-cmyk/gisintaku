@@ -5,8 +5,10 @@ import { rigSpellcast, animeRacket } from './rig-spellcast.js';
 
 // fb/lat: forward-back / lateral speed multipliers. hand: 1 right-handed, -1 left-handed.
 // sp: the character's signature move (必殺技, src/hissatsu.js), fired by a full-charge shot. fever: the character's own Fever effect (no racket choice).
-// every athlete is drawn this much bigger than the model (2026-12-04: 1.2, easier to read on the court)
-export const CHAR_SCALE = 1.2;
+// every athlete is drawn this much bigger than the model (2026-12-04: 1.2, 12-05: 1.35, easier to read on the court)
+export const CHAR_SCALE = 1.35;
+// and reaches this much further than its reach stat (12-05: balls a little easier to get to)
+export const REACH_BONUS = 1.15;
 // size: drawn scale. trait: the athlete's own way of moving (main.js), traitName: shown on the menu.
 export const CHARACTERS = {
   mike:   { name: 'ミケ',   animal: 'ねこ',       type: 'オールラウンド', speed: 7.0, power: 1.0,  control: 1.05, spin: 1.05, reach: 1.0,  fb: 1.0,  lat: 1.0,  charge: 1.0,  hand: 1,  size: 1.0,
