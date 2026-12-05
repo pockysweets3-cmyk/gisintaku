@@ -16,6 +16,7 @@ import { STYLE, setupStyle, restyle } from './looks.js';
 import { initFx, fx as playFxRaw, updateFx } from './fx.js';
 import * as N from './net.js';
 import { buildStadium, buildCrowd } from './stage.js';
+import { mergeGeometries } from '../vendor/BufferGeometryUtils.js';
 import { MOVES, initHissatsu, fireMove as fireMoveRaw, updateHissatsu, ballHidden, heavyReturnFx as heavyReturnFxRaw, clearHissatsu as clearHissatsuRaw, wildCut, spBase } from './hissatsu.js';
 import { initGuide, openGuide, guideOpen, guideKey } from './guide.js';
 import { WILD, initWild, wildFresh, moveMul, reachMul, yMaxAdd, powerMul, useWild, wildOnHit, wildBounce, wildStep, wildRelease, wildPointReset, wildClones, aiWild, aiBall, wildVisual, wildClear, wildSnapP, wildApplyP, wildSnap, wildApply, wildGuestStep } from './wild.js';
@@ -63,7 +64,7 @@ var modelsDone = false, modelsWait = Promise.resolve();
 // ---------------- renderer / scene ----------------
 const app = $('app');
 // no canvas MSAA / kept buffer: the composer already renders into its own 4x MSAA target, so those only cost a resolve and a copy per frame
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+const renderer = new THREE.WebGLRenderer({ antialias: /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) || new URLSearchParams(location.search).has('lite'), powerPreference: 'high-performance', preserveDrawingBuffer: false });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
@@ -119,8 +120,8 @@ try { localStorage.removeItem('wr.q'); } catch (e) {} // an older build remember
 function applyQuality(l) {
   QLEVEL = l;
   if (aoPass) aoPass.enabled = l < 1;
-  const scale = [1, 1, 0.75, 0.55][l];
-  const pr = Math.max(0.5, BASE_DPR * scale);
+  const scale = QUALITY === 'lite' ? [1, 1, 0.85, 0.72][l] : [1, 1, 0.75, 0.55][l];
+  const pr = Math.max(QUALITY === 'lite' ? 1 : 0.5, BASE_DPR * scale);
   renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight);
   const ms = QUALITY === 'lite' ? 1024 : l >= 2 ? 2048 : 4096;
   if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
@@ -134,7 +135,7 @@ function autoQuality(dt) {
   AUTOQ.t += dt; AUTOQ.n++;
   if (AUTOQ.t < 3) return;
   const f = AUTOQ.n / AUTOQ.t; AUTOQ.t = 0; AUTOQ.n = 0;
-  if (f < 50) { applyQuality(QLEVEL + 1); AUTOQ.wait = 2; }
+  if (f < (QUALITY === 'lite' ? 42 : 50)) { applyQuality(QLEVEL + 1); AUTOQ.wait = 2; }
 }
 applyQuality(QLEVEL);
 // rim light from the far end: a bright edge on the players' heads and shoulders as the camera sees them
@@ -242,7 +243,31 @@ function buildCourt(surfId) {
     const m = o.material; if (!m || m.transparent || o.geometry.type === 'PlaneGeometry' || o.geometry.type === 'CircleGeometry') return;
     o.castShadow = true;
   });
+  if (QUALITY === 'lite') { g.traverse((o) => { o.castShadow = false; }); mergeStatic(g); }
   scene.add(g); courtGroup = g;
+}
+// phones: the stadium never moves, so meshes that share a material are joined into one (far fewer draw calls)
+function mergeStatic(g) {
+  g.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(g.matrixWorld).invert(), buckets = new Map();
+  g.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || Array.isArray(o.material) || o.material.transparent || o.userData.outlineW || o.children.length || o.renderOrder || !o.visible) return;
+    const geo = o.geometry; if (geo.morphAttributes && Object.keys(geo.morphAttributes).length) return;
+    const key = o.material.uuid + '|' + o.receiveShadow + '|' + Object.keys(geo.attributes).sort().join(',');
+    if (!buckets.has(key)) buckets.set(key, []); buckets.get(key).push(o);
+  });
+  let before = 0, after = 0;
+  for (const list of buckets.values()) {
+    before += list.length;
+    if (list.length < 2) { after += list.length; continue; }
+    const geos = list.map((o) => { const gg = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone(); gg.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld)); for (const k in gg.attributes) if (gg.attributes[k].isInterleavedBufferAttribute) return null; gg.groups = []; return gg; });
+    if (geos.includes(null)) { after += list.length; continue; }
+    const merged = mergeGeometries(geos); if (!merged) { after += list.length; continue; }
+    const m = new THREE.Mesh(merged, list[0].material); m.receiveShadow = list[0].receiveShadow; m.name = 'merged'; g.add(m);
+    for (const o of list) o.parent.remove(o);
+    after++;
+  }
+  g.userData.merged = [before, after];
 }
 let cheerT = 0;
 function updateCrowd(dt, t) {
@@ -1503,21 +1528,20 @@ function updateCamera(rdt, t) {
   } else {
     const p = G.players[0];
     const portrait = aspect < 1, shortLand = COARSE && !portrait && innerHeight < 560; // phone held sideways: come closer
-    camera.fov = portrait ? (COARSE ? 71 : 66) : shortLand ? 46 : 54;
+    camera.fov = portrait ? (COARSE ? 66 : 62) : shortLand ? 40 : 50;
     const follow = p ? p.x * 0.35 : 0;
     const big = p ? clamp((p.gScale || 1) - 1, 0, 2) : 0; // 超巨大化: pull the camera up and back over the giant
-    const tgt = new THREE.Vector3(follow, (portrait ? 15 : shortLand ? 4.5 : 4.9) + big * 2.2, COURT.HL + (portrait ? 12.5 : shortLand ? 8.4 : 9.4) + big * 2.4);
+    const tgt = new THREE.Vector3(follow, (portrait ? 13.5 : shortLand ? 4.0 : 4.4) + big * 2.2, COURT.HL + (portrait ? 10.5 : shortLand ? 7.9 : 7.4) + big * 2.4);
     camera.position.lerp(tgt, 1 - Math.exp(-4 * rdt));
-    camLook.lerp(new THREE.Vector3(follow * 0.5, portrait ? 0 : 0.9, portrait ? 5.2 : shortLand ? -3.2 : -4.2), 1 - Math.exp(-4 * rdt));
+    camLook.lerp(new THREE.Vector3(follow * 0.5, portrait ? 0 : 0.9, portrait ? 4.6 : shortLand ? 1.5 : -3.4), 1 - Math.exp(-4 * rdt));
     camera.lookAt(camLook);
     if (G.shake > 0) { // decaying shake after a big hit
       G.shake = Math.max(0, G.shake - rdt * 0.6);
       camera.position.x += (R() - 0.5) * G.shake; camera.position.y += (R() - 0.5) * G.shake * 0.6;
     }
   }
-  // phone held upright: the buttons cover the bottom third, so draw the court higher up the screen
-  if (COARSE && aspect < 1 && G.mode !== 'menu') camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.1, innerWidth, innerHeight);
-  else if (camera.view && camera.view.enabled) camera.clearViewOffset();
+  // (the old upward shift for phones held upright is gone: the flick area is see-through, so the court can use the whole screen)
+  if (camera.view && camera.view.enabled) camera.clearViewOffset();
   if (G.debugCam) { const d = G.debugCam; camera.fov = d.fov || 35; camera.position.set(d.x, d.y, d.z); camera.lookAt(d.tx, d.ty, d.tz); }
   camera.updateProjectionMatrix();
 }
@@ -1848,6 +1872,7 @@ function togglePause() {
   G.paused = !G.paused;
   keys.clear();
   $('pause').classList.toggle('hidden', !G.paused);
+  if (matchMedia('(pointer:coarse)').matches) $('touch').classList.toggle('hidden', G.paused); // the flick area lies over the pause buttons
   if (G.paused) setTimeout(() => $('resume').focus(), 30); else if (document.activeElement) document.activeElement.blur();
 }
 function toggleMute() {
@@ -1906,7 +1931,8 @@ function frame(now) {
   updateHud();
   pm('hud', t0); t0 = performance.now();
   renderer.info.autoReset = false; renderer.info.reset();
-  composer.render();
+  if (QUALITY === 'lite') renderer.render(scene, camera); // phones: straight to the screen (canvas MSAA), no full-screen post passes
+  else composer.render();
   PERF.calls = renderer.info.render.calls; PERF.tris = renderer.info.render.triangles;
   pm('render', t0);
   requestAnimationFrame(frame);

@@ -52,6 +52,7 @@ kbd{font:400 12px/1 var(--head);background:var(--chalk);color:var(--ink);border-
 .st{position:absolute;width:min(34vw,280px);background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:9px 12px 11px;display:grid;gap:7px}
 #st0{left:14px;bottom:14px;border-top:4px solid var(--me)}
 #st1{right:14px;top:12px;border-top:4px solid var(--cpu);width:min(28vw,230px)}
+#st1{display:none!important} /* the opponent's gauges are not shown */
 .st .nm{display:flex;align-items:center;gap:8px;font:400 16px/1 var(--head)}
 .st .nm em{width:12px;height:12px;border-radius:3px;transform:rotate(45deg)}
 .hp{height:8px;background:#0e1c30;border-radius:5px;overflow:hidden}
@@ -422,6 +423,6 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   </div>
 </div>
 
-<script type="module" src="./src/main.js?v=20261205g"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
+<script type="module" src="./src/main.js?v=20261205h"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
 </body>
 </html>
