@@ -76,10 +76,13 @@ async function loadSpellcast() {
   modelSource = 'spellcast';
   return true;
 }
+// which character file: phones get the lighter copy (tools/lite_glb.py, about half the triangles); ?models=full|lite overrides
+const MQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('models') : null;
+export const modelSet = MQ === 'full' || MQ === 'lite' ? MQ : typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? 'lite' : 'full';
 export async function loadAnimalModels() {
   const sc = await loadSpellcast();
   const gltf = sc ? { scene: new THREE.Group() } : await (async () => {
-    const { default: b64 } = await import('../models/animals.glb.js');
+    const { default: b64 } = await (modelSet === 'lite' ? import('../models/animals_lite.glb.js') : import('../models/animals.glb.js'));
     const bin = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
     return new GLTFLoader().parseAsync(bin.buffer, '');
   })();
