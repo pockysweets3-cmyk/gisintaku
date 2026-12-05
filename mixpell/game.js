@@ -789,6 +789,7 @@ function onEvent(ev) {
     case 'item': audio.play('item_' + ev.type, { ...spat(ev.x, ev.z), vol: ev.id === ME ? 1 : 0.4 }); if (ev.id === ME) trauma(0.06); break;
     case 'itemUp': audio.play('itemUp', { ...spat(ev.x, ev.z), vol: 0.35 }); break;
     case 'staffDrop': audio.play('impact', { ...spat(ev.x, ev.z), vol: 0.5 }); break;
+    case 'beast': buildMatchHud(s); lastHold = null; audio.play(ev.on ? 'thunder' : 'ui_move', spat(ev.x, ev.z)); if (ev.id === ME && ev.on) { trauma(0.6); cam.kick = Math.max(cam.kick, 1.2); } break; // 獣化の始まりと終わり: 技の札を作り直す
     case 'round': buildMatchHud(s); show('spec', false); timeScale = 1; faceCenter(); snapPrev(s); banner('ROUND ' + ev.round, true); audio.play('round'); break;
     case 'roundEnd': {
       timeScale = 1; show('spec', false); slowMo(0.25);
