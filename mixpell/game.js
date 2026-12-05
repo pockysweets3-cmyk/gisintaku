@@ -86,7 +86,7 @@ const icon = (k) => `<svg class="ic" viewBox="0 0 24 24">${ICON[k]}</svg>`;
 const audio = createAudio();
 const canvas = $('c');
 const view = createView(THREE, canvas, C, SPELLS, PROP, groundAt);
-const opt = { shake: 1, lessFlash: false, diff: 'normal', fx: true, els: DEFAULT_ELS.slice() };
+const opt = { shake: 1, lessFlash: false, diff: 'normal', fx: true, full: false, els: DEFAULT_ELS.slice() };
 const FORCE_ELS = (() => { const m = location.hash.match(/els=?([1-8])([1-8])([1-8])?/); return m ? [+m[1], +m[2], +(m[3] || m[1])] : null; })(); // 確認用: #els=685 でこの回だけ属性を指定(攻撃・移動・特殊)
 // 操作の印: 左クリック・右クリック・Space
 const BADGE = { a: '<i class="ms l"></i>', s: '<i class="ms r"></i>', m: '<kbd>Shift</kbd>', u: '<kbd>Q</kbd>' };
@@ -218,8 +218,41 @@ if (TOUCH) {
   };
   addEventListener('touchend', end); addEventListener('touchcancel', end);
   addEventListener('contextmenu', (e) => e.preventDefault());
-  // 始めるときに全画面・横向きに(できる端末だけ。できなくても遊べる)
-  window.__goFull = () => { try { const d = document.documentElement; const p = d.requestFullscreen && !document.fullscreenElement ? d.requestFullscreen() : null; const lock = () => { try { const q = screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (q && q.catch) q.catch(() => {}); } catch (e2) { /* 無視 */ } }; if (p && p.then) p.then(lock, () => {}); else lock(); } catch (e) { /* 無視 */ } };
+}
+// ---- 全画面とホーム画面への追加(第20版) ----
+// PC・Android: 右上のボタンで全画面を切り替える(選んだ状態は覚えておき、次からは「はじめる」で全画面に入る)。
+// スマホ: ホーム画面に追加すると、アドレスバーのない全画面のアプリとして開く(iPhone の Safari はページから全画面にできないので、これが全画面の手段)
+const STANDALONE = (typeof matchMedia === 'function' && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true;
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+const canFs = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+function enterFs() {
+  try {
+    const d = document.documentElement; if (fsEl() || !canFs) return;
+    const p = d.requestFullscreen ? d.requestFullscreen() : d.webkitRequestFullscreen();
+    const lock = () => { try { const q = TOUCH && screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'); if (q && q.catch) q.catch(() => {}); } catch (e2) { /* 無視 */ } };
+    if (p && p.then) p.then(lock, () => {}); else lock();
+  } catch (e) { /* できない所では何もしない */ }
+}
+function exitFs() { try { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) { /* 無視 */ } }
+window.__goFull = () => { if (opt.full || (TOUCH && !STANDALONE)) enterFs(); };
+{
+  const onFs = () => document.body.classList.toggle('full', !!fsEl());
+  document.addEventListener('fullscreenchange', onFs); document.addEventListener('webkitfullscreenchange', onFs);
+  document.querySelectorAll('.fsb').forEach((b) => { b.hidden = !canFs || STANDALONE; b.addEventListener('click', () => { opt.full = !fsEl(); saveOpt(); if (opt.full) enterFs(); else exitFs(); b.blur(); }); });
+  // ホーム画面に追加: スマホのブラウザで開いているときだけ、タイトルにボタンを出す
+  let deferred = null; const ib = $('install');
+  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && (navigator.maxTouchPoints || 0) > 1);
+  if (TOUCH && !STANDALONE) ib.hidden = false;
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferred = e; });
+  addEventListener('appinstalled', () => { ib.hidden = true; deferred = null; });
+  ib.addEventListener('click', () => {
+    if (deferred) { const d = deferred; deferred = null; d.prompt(); return; } // Android の Chrome など: そのまま追加の確認が出る
+    $('a2hsSteps').innerHTML = isIOS
+      ? '<li>Safari の「共有」ボタンを押す</li><li>「ホーム画面に追加」を選ぶ</li><li>ホーム画面の「ミクスペル」から開く</li>'
+      : '<li>ブラウザのメニュー(︙)を開く</li><li>「ホーム画面に追加」または「アプリをインストール」を選ぶ</li><li>ホーム画面の「ミクスペル」から開く</li>';
+    $('a2hs').hidden = false;
+  });
+  $('a2hsOk').addEventListener('click', () => { $('a2hs').hidden = true; });
 }
 function touchReset() { tch.lx = tch.ly = 0; tch.ff = false; tch.ids.clear(); if (TOUCH) { $('stick').hidden = true; document.querySelectorAll('.down').forEach((el) => el.classList.remove('down')); } }
 
@@ -952,7 +985,7 @@ view.setFx(opt.fx); view.setLessFlash(opt.lessFlash);
 view.hooks.shaderError = (log) => { const b = $('err'); b.hidden = false; b.textContent += 'シェーダーのエラー(後処理を切って続行): ' + log + '\n'; };
 buildStatic(); resize();
 view.warm();
-window.__game = { get state() { return state || demo; }, view, cam, audio, get scene() { return scene; }, startMatch, toTitle, get net() { return net; }, get runner() { return runner; }, get me() { return ME; }, hashState, get fps() { return fps; }, get quality() { return qLevel; }, gpu: view.gpuName, software: view.software };
+window.__game = { get state() { return state || demo; }, view, cam, audio, get scene() { return scene; }, startMatch, toTitle, get net() { return net; }, get runner() { return runner; }, get me() { return ME; }, hashState, get fps() { return fps; }, standalone: STANDALONE, touch: TOUCH, get quality() { return qLevel; }, gpu: view.gpuName, software: view.software };
 requestAnimationFrame((t) => {
   lastNow = t; show('loading', false); toTitle();
   if (/room-[a-z0-9]/i.test(hash)) openLobby();
