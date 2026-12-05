@@ -262,6 +262,7 @@ function bindInput() {
   $('rcopy').onclick = () => { const u = UI.link(); const ok = () => UI.msg('招待リンクをコピーしました'), ng = () => UI.msg(u); try { navigator.clipboard.writeText(u).then(ok, ng); } catch (e) { ng(); } };
   $('resume').onclick = () => { G.mode = G.prevMode; }; $('retry').onclick = () => startGame(); $('quit').onclick = toTitle;
   $('mute').onclick = toggleMute; window.addEventListener('pointerdown', () => SND.init());
+  appInit();
   $('pbtn').onclick = () => { if (!NET.on && (G.mode === 'race' || G.mode === 'count')) { G.prevMode = G.mode; G.mode = 'pause'; } };
   /* タッチ操作: 画面のどこでも触って左右に動かすと曲がる。右下のボタンでドリフト・能力・アイテム */
   const setTouch = (on) => { if (G.touch !== on) { G.touch = on; document.body.classList.toggle('touch', on); } };
@@ -285,6 +286,30 @@ function bindInput() {
   tap('drift', (e) => { G.keys.drift = true; try { dr.setPointerCapture(e.pointerId); } catch (_) {} });
   dr.addEventListener('pointerup', drOff); dr.addEventListener('pointercancel', drOff); dr.addEventListener('lostpointercapture', drOff);
   document.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+/* 全画面と、ホーム画面に追加 */
+const STANDALONE = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
+let installEv = null;
+function fsOn() { return !!(document.fullscreenElement || document.webkitFullscreenElement); }
+function fsToggle() {
+  const d = document, e = d.documentElement;
+  if (fsOn()) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+  else { const f = e.requestFullscreen || e.webkitRequestFullscreen; if (f) { const p = f.call(e, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } }
+}
+function appInit() {
+  const e = document.documentElement, canFs = !!(e.requestFullscreen || e.webkitRequestFullscreen) && document.fullscreenEnabled !== false;
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  $('fs').hidden = !canFs || STANDALONE; document.body.classList.toggle('nofs', $('fs').hidden);
+  $('fs').onclick = fsToggle;
+  const sync = () => $('fs').classList.toggle('on', fsOn()); document.addEventListener('fullscreenchange', sync); document.addEventListener('webkitfullscreenchange', sync);
+  if (!STANDALONE && ios && TOUCH) $('home').hidden = false; // iPhone・iPad は共有メニューから追加する
+  window.addEventListener('beforeinstallprompt', (ev) => { ev.preventDefault(); installEv = ev; if (!STANDALONE) $('home').hidden = false; });
+  window.addEventListener('appinstalled', () => { $('home').hidden = true; $('hometip').hidden = true; });
+  $('home').onclick = () => {
+    if (installEv) { installEv.prompt(); installEv.userChoice.then(() => { installEv = null; $('home').hidden = true; }); return; }
+    $('hometip').hidden = !$('hometip').hidden; clearTimeout(appInit.t); appInit.t = setTimeout(() => ($('hometip').hidden = true), 6000);
+  };
+  try { if ('serviceWorker' in navigator && window.isSecureContext && window.top === window) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (err) {}
 }
 function toggleMute() { SND.init(); SND.setMute(!SND.muted); $('mute').classList.toggle('off', SND.muted); }
 
@@ -324,6 +349,7 @@ function loop() {
     if (Q.t > 2) { if (Q.low / Q.t > 0.6) { setQ(Q.lv + 1); Q.floor = Q.lv; } else if (Q.hi / Q.t > 0.9 && Q.lv > Q.floor) setQ(Q.lv - 1); Q.t = Q.low = Q.hi = 0; }
   }
   if (perfOn) perfShow(real);
+  const rc = G.mode === 'race' || G.mode === 'count'; if (document.body.classList.contains('racing') !== rc) document.body.classList.toggle('racing', rc);
   const gw = !(GFX.soft && G.mode === 'title'); if ($('gpuw').hidden !== gw) $('gpuw').hidden = gw;
   advance(now);
   const p = G.player; if (G.mode === 'race' || G.mode === 'result') { SND.drive(p.state === 'ride' ? clamp(p.v / 50, 0, 1) : 0.1, p.drift.on && !p.air ? 1 + p.drift.lvl * 0.3 : 0); SND.level = (ridS(p) - TRK.startS) / (TRK.goalS - TRK.startS) > 0.75 ? 2 : 1; } else SND.drive(0, 0);
