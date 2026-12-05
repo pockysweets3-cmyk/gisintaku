@@ -2,6 +2,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { GLTFLoader } from '../vendor/GLTFLoader.js';
 import { rigSpellcast, animeRacket } from './rig-spellcast.js';
+import { buildSafari } from './safari-chars.js';
 
 // fb/lat: forward-back / lateral speed multipliers. hand: 1 right-handed, -1 left-handed.
 // sp: the character's signature move (必殺技, src/hissatsu.js), fired by a full-charge shot. fever: the character's own Fever effect (no racket choice).
@@ -76,12 +77,12 @@ async function loadSpellcast() {
   modelSource = 'spellcast';
   return true;
 }
-// which characters: by default the animals built in code (buildProcedural, nothing to download).
-// ?models=full brings back the Blender file (models/animals.glb.js), ?models=lite its half-triangle copy (tools/lite_glb.py).
+// which characters: by default the animals built in code the 暴走サファリGP way (safari-chars.js, nothing to download).
+// ?models=code: the earlier smooth code animals. ?models=full: the Blender file (models/animals.glb.js), ?models=lite its half-triangle copy.
 const MQ = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('models') : null;
-export const modelSet = MQ === 'full' || MQ === 'lite' ? MQ : 'code';
+export const modelSet = MQ === 'full' || MQ === 'lite' || MQ === 'code' ? MQ : 'safari';
 export async function loadAnimalModels() {
-  if (modelSet === 'code' && !USE_SC) { modelSource = 'code'; modelsLoaded = false; return true; }
+  if ((modelSet === 'code' || modelSet === 'safari') && !USE_SC) { modelSource = modelSet; modelsLoaded = false; return true; }
   const sc = await loadSpellcast();
   const gltf = sc ? { scene: new THREE.Group() } : await (async () => {
     const { default: b64 } = await (modelSet === 'lite' ? import('../models/animals_lite.glb.js') : import('../models/animals.glb.js'));
@@ -230,6 +231,13 @@ function addExtras(root, P, racketColor, teamColor, height = 1.8) {
 const CODE_K = 0.66;
 function buildProcedural(id, racketColor, teamColor) {
   const c = CHARACTERS[id];
+  if (modelSet !== 'code') { // 暴走サファリGP-style animal (safari-chars.js)
+    const { root, parts } = buildSafari(id, teamColor, c.hand);
+    parts.fit.scale.setScalar(CODE_K); delete parts.fit;
+    const racket = buildRacket(racketColor); racket.name = 'racket'; racket.position.set(0, -0.46, 0.08); racket.rotation.x = -0.4; parts.armR.add(racket); parts.racket = racket;
+    addExtras(root, parts, racketColor, teamColor, 1.8 * CODE_K);
+    return { root, parts };
+  }
   const root = new THREE.Group(), body = new THREE.Group(), fit = new THREE.Group(); fit.scale.setScalar(CODE_K); fit.add(body); root.add(fit);
   root.name = 'char_' + id; body.name = 'body'; // names let the look pass (looks.js) treat it as a character: toon shading and ink lines
   const P = { body };
