@@ -20,6 +20,29 @@ export class Sound {
       this.ctx.decodeAudioData(bin.buffer).then((ab) => { this.buf[k] = ab; }).catch(() => {});
     }
   }
+  /** called on every real tap/click/key: start or resume audio inside the gesture (phones refuse otherwise).
+   * iPhone: Web Audio is silenced by the ring/silent switch unless the page also plays a media element,
+   * so a looping silent <audio> is started too, and the audio session is marked as playback where supported. */
+  unlock() {
+    this.init();
+    const c = this.ctx; if (!c) return;
+    if (c.state !== 'running') c.resume().catch(() => {});
+    try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch (e) {}
+    if (!this._kick) { // one silent sample through the context, inside the gesture
+      this._kick = true;
+      try { const s = c.createBufferSource(); s.buffer = c.createBuffer(1, 1, 22050); s.connect(c.destination); s.start(0); } catch (e) {}
+    }
+    if (!this._media && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent) && 'ontouchend' in document) {
+      const n = 4000, buf = new ArrayBuffer(44 + n), v = new DataView(buf); // 0.5 s of 8 kHz 8-bit silence
+      const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+      for (let i = 0; i < n; i++) v.setUint8(44 + i, 128);
+      const a = this._media = document.createElement('audio');
+      a.src = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })); a.loop = true; a.setAttribute('playsinline', ''); a.setAttribute('x-webkit-airplay', 'deny');
+    }
+    if (this._media && this._media.paused) this._media.play().catch(() => {});
+  }
   /** play a sample; small random pitch so repeats don't sound identical. false if not decoded yet */
   play(name, { vol = 0.8, rate = 1, vary = 0.04, pan = 0, when = 0 } = {}) {
     const b = this.ctx && this.buf && this.buf[name];

@@ -143,10 +143,11 @@ export function buildStadium(g, COURT, R = Math.random) {
 }
 
 // chibi spectators: a round body + a big head per seat, two instanced meshes that bounce together
-export function buildCrowd(g, seats) {
+export function buildCrowd(g, seats, lite = false) {
   const cols = [0xffd23f, 0xff5e7a, 0x6fd3ff, 0xffffff, 0x9bff7a, 0xff9a3d, 0xc79bff, 0x8a5a36, 0xf2c79b];
-  const body = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.18, 4, 10), M(0xffffff), seats.length);
-  const head = new THREE.InstancedMesh(new THREE.SphereGeometry(0.23, 14, 10), M(0xffffff), seats.length);
+  // phones: far fewer triangles per fan (they are small on screen anyway)
+  const body = new THREE.InstancedMesh(lite ? new THREE.CapsuleGeometry(0.2, 0.18, 2, 6) : new THREE.CapsuleGeometry(0.2, 0.18, 4, 10), M(0xffffff), seats.length);
+  const head = new THREE.InstancedMesh(lite ? new THREE.SphereGeometry(0.23, 8, 6) : new THREE.SphereGeometry(0.23, 14, 10), M(0xffffff), seats.length);
   const m4 = new THREE.Matrix4(), c = new THREE.Color();
   seats.forEach((p, i) => {
     m4.makeTranslation(p.x, p.y + 0.3, p.z); body.setMatrixAt(i, m4); body.setColorAt(i, c.set(cols[i % cols.length]));

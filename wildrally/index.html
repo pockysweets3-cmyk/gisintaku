@@ -266,10 +266,26 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   #st1{width:40vw;padding:7px 9px}
 }
 @media (pointer:coarse){#ctl,#ctlTip,.fv kbd{display:none}
-  body.play #tops{left:auto;right:12px;bottom:auto;top:12px}
-  body.play #st1{top:64px;right:12px}
-  body.play #st0{left:12px;bottom:auto;top:108px;width:min(46vw,236px)}
-  body.play #rally{top:200px;left:12px}}
+  /* phones: small HUD in the top corners so the court stays visible; buttons a size smaller and slightly see-through */
+  body.play #score{left:8px;top:8px;transform:scale(.7);transform-origin:0 0}
+  body.play #tops{left:auto;right:8px;bottom:auto;top:8px}
+  body.play #tops .ib{width:40px;height:40px}
+  body.play .st{transform:scale(.66);width:230px}
+  body.play #st0{left:8px;bottom:auto;top:74px;transform-origin:0 0}
+  body.play #st1{right:8px;top:56px;transform-origin:100% 0;width:230px}
+  body.play #rally{top:132px;left:8px;transform:scale(.8);transform-origin:0 0}
+  #pad{--pb:min(17vw,64px,15vh);gap:3px;right:max(6px,env(safe-area-inset-right));bottom:max(8px,env(safe-area-inset-bottom))}
+  #pad button{opacity:.9;font-size:11px}
+  #pad button svg{width:28px;height:15px}
+  #stick{width:112px;height:112px;margin:-56px 0 0 -56px;top:70%}
+  #stick i{left:33px;top:33px;width:46px;height:46px}}
+@media (pointer:coarse) and (max-height:520px){
+  body.play #score{transform:scale(.58)}
+  body.play .st{transform:scale(.56)}
+  body.play #st0{top:58px}
+  body.play #st1{top:50px}
+  body.play #rally{top:100px;transform:scale(.7)}
+  #pad{--pb:min(13vw,58px,19vh)}}
 @media (prefers-reduced-motion:reduce){#pop{animation:none}#logo .ballico,.fv.ready span:first-of-type i,#pad.fever [data-b=X],.hp.low i{animation:none}#callout{transition:opacity .15s}}
 </style>
 </head>
@@ -391,6 +407,6 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   </div>
 </div>
 
-<script type="module" src="./src/main.js?v=20261205d"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
+<script type="module" src="./src/main.js?v=20261205e"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
 </body>
 </html>

@@ -84,7 +84,7 @@ const camera = new THREE.PerspectiveCamera(48, innerWidth / innerHeight, 0.1, 20
 camera.position.set(0, 7, COURT.HL + 10);
 // post-processing: multisampled HDR target -> ground-truth AO (contact shading) -> soft bloom on highlights -> tone map
 let lastRestyle = -1e9;
-const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: 4 }));
+const composer = new EffectComposer(renderer, new THREE.WebGLRenderTarget(innerWidth * renderer.getPixelRatio(), innerHeight * renderer.getPixelRatio(), { type: THREE.HalfFloatType, samples: QUALITY === 'full' ? 4 : 2 }));
 initHissatsu({ scene, camera, R: () => R() });
 initFx(scene);
 composer.addPass(new RenderPass(scene, camera));
@@ -113,7 +113,7 @@ scene.add(sun);
 // ---- quality levels: lowered automatically while playing when the frame rate stays low (only for this visit: every page load starts at full quality) ----
 // 0 everything / 1 no ambient occlusion / 2 75% resolution + 2048 shadows / 3 55% resolution, no bloom
 const QPARAM = new URLSearchParams(location.search).get('q');
-const BASE_DPR = Math.min(devicePixelRatio, 2);
+const BASE_DPR = Math.min(devicePixelRatio, QUALITY === 'lite' ? 1.5 : 2); // phones: 1.5x is sharp enough and much lighter than 3x
 let QLEVEL = QPARAM !== null ? clamp(+QPARAM || 0, 0, 3) : QUALITY === 'lite' ? 1 : 0;
 try { localStorage.removeItem('wr.q'); } catch (e) {} // an older build remembered the lowered level; forget it
 function applyQuality(l) {
@@ -122,9 +122,9 @@ function applyQuality(l) {
   const scale = [1, 1, 0.75, 0.55][l];
   const pr = Math.max(0.5, BASE_DPR * scale);
   renderer.setPixelRatio(pr); composer.setPixelRatio(pr); composer.setSize(innerWidth, innerHeight);
-  const ms = l >= 2 || QUALITY === 'lite' ? 2048 : 4096;
+  const ms = QUALITY === 'lite' ? 1024 : l >= 2 ? 2048 : 4096;
   if (sun.shadow.mapSize.x !== ms) { sun.shadow.mapSize.set(ms, ms); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
-  if (typeof bloom !== 'undefined') bloom.enabled = l < 3;
+  if (typeof bloom !== 'undefined') bloom.enabled = l < 3 && QUALITY !== 'lite';
 }
 const AUTOQ = { t: 0, n: 0, wait: 3 }; // measure 3 s windows of play, after a short settle
 function autoQuality(dt) {
@@ -234,7 +234,7 @@ function buildCourt(surfId) {
   for (const s of [-1, 1]) { const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.08, 8), mat(0x2b2f3a)); post.position.set(s * netW / 2, 0.54, 0); post.castShadow = true; g.add(post); }
   // anime stadium (stage.js): horseshoe stands, roof, scoreboard, floodlights, umpire chair, benches, trees, hills, clouds
   const seats = buildStadium(g, COURT, () => R());
-  crowd = buildCrowd(g, seats); crowdBase = seats;
+  crowd = buildCrowd(g, seats, QUALITY === 'lite'); crowdBase = seats;
   // solid props (umpire chair, posts, benches, umbrellas, stands) cast shadows onto the ground; flat
   // ground pieces, lines, see-through things and the crowd figures do not
   g.traverse((o) => {
@@ -554,6 +554,13 @@ function pollPad() {
 }
 let padAxis = { x: 0, y: 0 };
 
+// touch screens: while the stick is not held, the player runs to the ball by itself (the stick always takes over)
+const COARSE = matchMedia('(pointer:coarse)').matches;
+function moveAssist() {
+  if (!COARSE || touch.id !== null || padAxis.x || padAxis.y) return false;
+  for (const k of ['KeyA', 'KeyD', 'KeyW', 'KeyS', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']) if (keys.has(k)) return false;
+  return true;
+}
 // human stick in screen terms: x right, y down. World: +x right, -z = toward net (up)
 function humanDir() {
   let x = 0, y = 0;
@@ -1124,7 +1131,8 @@ function aiDir(p) {
     return { x: 0, z: 0 };
   }
   const incoming = b.alive && !b.held && b.hitter !== -1 && b.team !== p.team && !G.pointOver;
-  if (G.mode === 'rally' && !G.pointOver && p.ai.wildFor !== G.hitId && b.hitter !== -1) { p.ai.wildFor = G.hitId; aiWild(p, incoming ? 'incoming' : 'sent'); }
+  const cpu = isCpu(p); // false when the touch move-assist borrows this for the human: it only steers, never swings or fires moves
+  if (cpu && G.mode === 'rally' && !G.pointOver && p.ai.wildFor !== G.hitId && b.hitter !== -1) { p.ai.wildFor = G.hitId; aiWild(p, incoming ? 'incoming' : 'sent'); }
   let tx, tz;
   if (b.carry && b.carry.idx === p.idx) { // holding the ball: the kangaroo hops to the net, the frog stands
     if (p.charId === 'pokke') { tx = clamp(p.x * 0.5, -2, 2); tz = p.side * 2.4; } else { tx = p.x; tz = p.z; }
@@ -1135,12 +1143,12 @@ function aiDir(p) {
   } else if (incoming && isDoubles() && !isChaser(p)) { tx = homeX(p); tz = p.side * (COURT.HL - 0.3); } // the partner's ball: hold your half
   else if (incoming) {
     if (p.ai.planFor !== G.hitId) {
-      if (!p.ai.reactUntil) p.ai.reactUntil = G.time + DIFF[CFG.difficulty].react * R.range(0.7, 1.3);
+      if (!p.ai.reactUntil) p.ai.reactUntil = G.time + (cpu ? DIFF[CFG.difficulty].react * R.range(0.7, 1.3) : 0.05);
       if (G.time >= p.ai.reactUntil) { aiPlan(p); p.ai.planFor = G.hitId; p.ai.reactUntil = 0; p.ai.bouncePlanned = b.bounces; }
     } else if (p.ai.bouncePlanned !== b.bounces && b.bounces === 1) { aiPlan(p); p.ai.bouncePlanned = 1; }
     if (p.ai.target && p.ai.planFor === G.hitId) {
       tx = p.ai.target.x; tz = p.ai.target.z;
-      if (!p.prep && G.time >= p.ai.reserveAt) aiChooseShot(p);
+      if (cpu && !p.prep && G.time >= p.ai.reserveAt) aiChooseShot(p);
     } else { tx = p.x; tz = p.z; }
   } else {
     // recover: shade toward where the ball is, sit behind baseline (or stay at net after a drop/approach)
@@ -1252,7 +1260,7 @@ function step(dt) {
   for (const p of G.players) {
     playerHazards(p, dt);
     if (isRemote(p)) continue; // the guest moves its own player and tells us where it is
-    const dir = p.idx === 0 && !G.autoplay && !G.netBot ? (() => { const d = humanDir(); return { x: d.x, z: d.y }; })() : aiDir(p);
+    const dir = p.idx === 0 && !G.autoplay && !G.netBot ? (moveAssist() ? aiDir(p) : (() => { const d = humanDir(); return { x: d.x, z: d.y }; })()) : aiDir(p);
     // light assist toward the ball when a shot is prepared (human)
     if (p.idx === 0 && !G.autoplay && p.prep && ballIncomingTo(p) && b.p.z * p.side > 0) {
       const dx = b.p.x - rightSign(p) * p.ch.hand * 0.6 - p.x;
@@ -1426,19 +1434,22 @@ function updateCamera(rdt, t) {
     else { camera.position.set(Math.sin(a) * 6.2 - 0.4, 1.7, pz + Math.cos(a) * 6.2); camera.lookAt(-2.3, 0.35, pz); }
   } else {
     const p = G.players[0];
-    const portrait = aspect < 1;
-    camera.fov = portrait ? 66 : 54;
+    const portrait = aspect < 1, shortLand = COARSE && !portrait && innerHeight < 560; // phone held sideways: come closer
+    camera.fov = portrait ? (COARSE ? 71 : 66) : shortLand ? 46 : 54;
     const follow = p ? p.x * 0.35 : 0;
     const big = p ? clamp((p.gScale || 1) - 1, 0, 2) : 0; // 超巨大化: pull the camera up and back over the giant
-    const tgt = new THREE.Vector3(follow, (portrait ? 15 : 4.9) + big * 2.2, COURT.HL + (portrait ? 12.5 : 9.4) + big * 2.4);
+    const tgt = new THREE.Vector3(follow, (portrait ? 15 : shortLand ? 4.5 : 4.9) + big * 2.2, COURT.HL + (portrait ? 12.5 : shortLand ? 8.4 : 9.4) + big * 2.4);
     camera.position.lerp(tgt, 1 - Math.exp(-4 * rdt));
-    camLook.lerp(new THREE.Vector3(follow * 0.5, portrait ? 0 : 0.9, portrait ? 5.2 : -4.2), 1 - Math.exp(-4 * rdt));
+    camLook.lerp(new THREE.Vector3(follow * 0.5, portrait ? 0 : 0.9, portrait ? 5.2 : shortLand ? -3.2 : -4.2), 1 - Math.exp(-4 * rdt));
     camera.lookAt(camLook);
     if (G.shake > 0) { // decaying shake after a big hit
       G.shake = Math.max(0, G.shake - rdt * 0.6);
       camera.position.x += (R() - 0.5) * G.shake; camera.position.y += (R() - 0.5) * G.shake * 0.6;
     }
   }
+  // phone held upright: the buttons cover the bottom third, so draw the court higher up the screen
+  if (COARSE && aspect < 1 && G.mode !== 'menu') camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * 0.1, innerWidth, innerHeight);
+  else if (camera.view && camera.view.enabled) camera.clearViewOffset();
   if (G.debugCam) { const d = G.debugCam; camera.fov = d.fov || 35; camera.position.set(d.x, d.y, d.z); camera.lookAt(d.tx, d.ty, d.tz); }
   camera.updateProjectionMatrix();
 }
@@ -2127,6 +2138,7 @@ async function exitNet() {
   G.net = false; G.nmap = null; G.netFlip = false; await N.leave(); $('net').classList.add('hidden'); toMenu();
 }
 $('online').onclick = openNet;
+for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => snd.unlock(), { capture: true, passive: true });
 initGuide({ charDot, current: () => G.opts.p0, snd });
 $('guideBtn').onclick = () => { snd.init(); snd.ui('open'); openGuide($('guideBtn')); };
 $('pauseGuide').onclick = () => { snd.ui('open'); openGuide($('pauseGuide')); };
