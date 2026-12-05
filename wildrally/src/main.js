@@ -526,6 +526,74 @@ document.querySelectorAll('#pad button').forEach((b) => {
   b.addEventListener('pointerup', up); b.addEventListener('pointercancel', up);
 });
 function clearTouchAim() { touchAim.on = false; touchAim.ax = touchAim.az = 0; }
+
+// touch: the right half of the screen is one flick area. Putting the thumb down starts the swing (it charges
+// while held); the flick on release picks the shot and where it goes:
+//   up = topspin, fast up = flat (a smash on the star), down = slice, short down = drop, tap = lob;
+//   left/right of the flick = side of the court, length of an upward flick = depth.
+const FLICK_COL = { top: 'var(--top)', flat: 'var(--flat)', slice: 'var(--slice)', drop: '#46e0c2', lob: 'var(--lob)' };
+const flick = { id: null, sx: 0, sy: 0, t0: 0, trail: [] };
+// speed comes from the last ~0.1 s of the stroke, so resting the thumb first (to charge) does not slow the flick down
+function flickSpeed(x, y, now) {
+  const old = flick.trail.find((q) => now - q.t <= 110) || { x: flick.sx, y: flick.sy, t: flick.t0 };
+  return Math.hypot(x - old.x, y - old.y) / Math.max(16, now - old.t);
+}
+function flickRead(dx, dy, v) {
+  const d = Math.hypot(dx, dy);
+  let type, az;
+  if (d < 18) { type = 'lob'; az = 0.55; }
+  else if (dy < 0) { type = v > 1.15 ? 'flat' : 'top'; az = clamp(-dy / 110 * 2 - 1, -0.6, 1); }
+  else { type = dy < 75 ? 'drop' : 'slice'; az = type === 'drop' ? -1 : 0.25; }
+  return { type, ax: clamp(dx / 90, -1, 1), az };
+}
+function flickShow(e, r) {
+  const dot = $('flickDot'), zr = $('flickZone').getBoundingClientRect();
+  dot.style.left = (flick.sx - zr.left) + 'px'; dot.style.top = (flick.sy - zr.top) + 'px';
+  dot.style.setProperty('--fc', FLICK_COL[r ? r.type : 'top']);
+  let bar = dot.querySelector('b'); if (!bar) { bar = document.createElement('b'); dot.appendChild(bar); }
+  if (e) { const dx = e.clientX - flick.sx, dy = e.clientY - flick.sy; bar.style.width = Math.min(90, Math.hypot(dx, dy)) + 'px'; bar.style.left = '32px'; bar.style.transform = `translate(-32px,0) rotate(${Math.atan2(dy, dx)}rad)`; }
+  else bar.style.width = '0px';
+}
+function setShot(p, type) { // the flick decides the shot after the thumb went down
+  if (isGuest()) { N.guestAct(['st', type]); return; }
+  applyShot(p, type);
+}
+function applyShot(p, type) {
+  if (G.mode !== 'rally' || !ballIncomingTo(p)) return;
+  if (!p.prep) pressButton(p, 'A');
+  if (!p.prep) return;
+  p.prep.type = type === 'flat' && starReady(p) ? 'star' : type;
+}
+{
+  const fz = $('flickZone'), dot = $('flickDot');
+  try { if ((+localStorage.getItem('wr.flicks') || 0) >= 6) $('flickHint').classList.add('gone'); } catch (_) {} // the gesture map fades after a few shots
+  fz.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); snd.init();
+    try { fz.setPointerCapture(e.pointerId); } catch (_) {}
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {}
+    Object.assign(flick, { id: e.pointerId, sx: e.clientX, sy: e.clientY, t0: performance.now(), trail: [] });
+    Object.assign(touchAim, { id: e.pointerId, sx: e.clientX, sy: e.clientY, on: false });
+    dot.classList.add('on'); flickShow(null, null);
+    const p = G.players[0]; if (p && !G.autoplay) pressButton(p, 'A'); // serve: toss / hit. rally: start the swing
+  });
+  fz.addEventListener('pointermove', (e) => {
+    if (e.pointerId !== flick.id) return;
+    const now = performance.now(); flick.trail.push({ x: e.clientX, y: e.clientY, t: now }); while (flick.trail.length > 12) flick.trail.shift();
+    const dx = e.clientX - flick.sx, dy = e.clientY - flick.sy, r = flickRead(dx, dy, flickSpeed(e.clientX, e.clientY, now));
+    flickShow(e, r);
+    if (Math.hypot(dx, dy) > 14) { touchAim.on = true; touchAim.ax = r.ax; touchAim.az = r.az; }
+  });
+  const up = (e) => {
+    if (e.pointerId !== flick.id) return;
+    flick.id = null; touchAim.id = null; dot.classList.remove('on');
+    if (G.mode === 'rally') { let n = 0; try { n = +localStorage.getItem('wr.flicks') || 0; localStorage.setItem('wr.flicks', ++n); } catch (_) {} if (n >= 6) $('flickHint').classList.add('gone'); }
+    const dx = e.clientX - flick.sx, dy = e.clientY - flick.sy, r = flickRead(dx, dy, flickSpeed(e.clientX, e.clientY, performance.now()));
+    const p = G.players[0]; if (!p || G.autoplay || G.mode !== 'rally') return;
+    touchAim.on = true; touchAim.ax = r.ax; touchAim.az = r.az;
+    setShot(p, r.type);
+  };
+  fz.addEventListener('pointerup', up); fz.addEventListener('pointercancel', (e) => { if (e.pointerId === flick.id) { flick.id = null; touchAim.id = null; dot.classList.remove('on'); } });
+}
 // the dragged aim as a point on the opponent's court (the human is always the near side)
 function touchGround() {
   if (!touchAim.on) return null;
@@ -2004,6 +2072,7 @@ function hostTakeInput() {
       if (a[1] === 'b' && typeof a[2] === 'string') pressButton(p, a[2]);
       else if (a[1] === 'cv') { if (p.prep) p.prep.curve = sg * a[2] > 0 ? 1 : -1; }
       else if (a[1] === 'dp') { if (p.prep) p.prep.type = 'drop'; }
+      else if (a[1] === 'st' && ['top', 'flat', 'slice', 'drop', 'lob'].includes(a[2])) applyShot(p, a[2]);
     }
     CAP = false;
   }
@@ -2198,6 +2267,7 @@ window.__omGame = {
     if (big) for (const c of big.children) { let calls = 0, tris = 0, sh = 0; c.traverse((o) => { if (!o.isMesh || !o.visible) return; calls++; if (o.castShadow) sh++; tris += (o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3) * (o.isInstancedMesh ? o.count : 1); }); const k = (c.name || c.type) + '/' + (c.geometry ? c.geometry.type : '') + (c.isInstancedMesh ? '*' + c.count : '') + (c.material && c.material.name ? '/' + c.material.name : ''); const e = sub[k] || (sub[k] = [0, 0, 0, 0]); e[0]++; e[1] += calls; e[2] += Math.round(tris); e[3] += sh; }
     return { top: Object.entries(g).sort((a, b) => b[1].tris - a[1].tris).slice(0, 8), stage: Object.entries(sub).sort((a, b) => b[1][2] - a[1][2]).slice(0, 25) };
   },
+  flickRead: (dx, dy, v) => flickRead(dx, dy, v), // test hook: what a touch flick turns into
   perf: () => ({ fps: Math.round(fps), ...Object.fromEntries(Object.entries(PERF).map(([k, v]) => [k, Math.round(v * 100) / 100])), programs: renderer.info.programs.length, geos: renderer.info.memory.geometries, objects: (() => { let n = 0, m = 0; scene.traverse((o) => { n++; if (o.isMesh && o.visible) m++; }); return [n, m]; })(), dpr: renderer.getPixelRatio(), quality: QUALITY }),
   getState: () => ({ polyHaven: !!G.polyHaven,
     mode: G.mode, time: G.time, score: G.score && { ...G.score },
