@@ -409,10 +409,11 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
   }
   // 空間を走る細い線(次元斬): 立てた帯と寝かせた帯を重ねて、どの向きからも見える
   function cutLine(x, y, z, ang, len, hex, dur, w0 = 0.05, w1 = 0.9, hold = 0.5) {
-    for (let k = 0; k < 2; k++) {
-      const m = new THREE.Mesh(lineGeo, basic(hex, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.renderOrder = 8;
-      m.position.set(x, y + Y0, z); m.rotation.order = 'YXZ'; m.rotation.y = -ang; m.rotation.x = k ? Math.PI / 2 : 0;
-      shape(m, dur, (q) => { const grow = easeOut(Math.min(1, q / 0.12)), cut = q > hold ? (q - hold) / (1 - hold) : 0, w = cut ? w1 * (1 - cut) * (1 - cut) + w0 : w0; m.scale.set(len * grow, w * (k ? 1 : 2.2), 1); m.material.opacity = cut ? 1 - cut * cut : 0.85; });
+    // 黒い裂け目(どんな明るさの背景でも見える)を、白く光るふちではさむ
+    for (let k = 0; k < 4; k++) {
+      const dark = k >= 2, m = new THREE.Mesh(lineGeo, dark ? basic(0x06040c, { side: THREE.DoubleSide }) : basic(hex, { blending: THREE.AdditiveBlending, side: THREE.DoubleSide })); m.renderOrder = dark ? 9 : 8;
+      m.position.set(x, y + Y0, z); m.rotation.order = 'YXZ'; m.rotation.y = -ang; m.rotation.x = k % 2 ? Math.PI / 2 : 0;
+      shape(m, dur, (q) => { const grow = easeOut(Math.min(1, q / 0.12)), cut = q > hold ? (q - hold) / (1 - hold) : 0, w = (cut ? w1 * (1 - cut) * (1 - cut) + w0 : w0) * (dark ? 1 : 3.2); m.scale.set(len * grow, w * (k % 2 ? 1 : 2.2), 1); m.material.opacity = dark ? (cut ? 1 - cut : 0.95) : (cut ? 1 - cut * cut : 0.7); });
     }
   }
   // 属性ごとの「当たりの形」。色だけでなく、形と動きで見分けがつくようにする
