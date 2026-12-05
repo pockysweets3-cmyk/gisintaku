@@ -393,7 +393,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
   // ---- 第25版: 切り裂く演出と、属性ごとの「当たりの形」 ----
   const crescentGeo = (() => { // 平らな三日月(前は +x、左右に ±0.95 rad)。真ん中が太く、両端がとがる
     const N = 24, pos = [], idx = [];
-    for (let i = 0; i <= N; i++) { const t = i / N * 2 - 1, th = t * 0.95, ri = 1 - 0.3 * (1 - t * t); pos.push(Math.cos(th), 0, Math.sin(th), Math.cos(th) * ri, 0, Math.sin(th) * ri); }
+    for (let i = 0; i <= N; i++) { const t = i / N * 2 - 1, th = t * 0.95, ri = 1 - 0.42 * (1 - t * t); pos.push(Math.cos(th), 0, Math.sin(th), Math.cos(th) * ri, 0, Math.sin(th) * ri); }
     for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
   })();
@@ -1264,8 +1264,8 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
       case 'beam': { const key = ev.from ? 'LP' : ev.spell; bolt(ev.pts, isU(ev) ? 0.42 : key === 'aL' ? 0.24 : 0.3, BOLTC[key] || 0x8f6bff, isU(ev) ? 6 : key === 'aL' ? 1 : 3, isU(ev) ? 1.7 : 1); if (isU(ev)) { const q = ev.pts[ev.pts.length - 1]; if (ev.id === meId) pulse(0, 0.012); shockAt(q[0], 1.2, q[1], 0.03); } break; }
       case 'cone': {
         if (ev.spell === 'aS') { // 斬撃: 術者の目の前を、三日月の刃が横に振りぬかれる
-          slashArc(ev.x, (ev.y || 0) + 1.15, ev.z, ev.ang, ev.range, 0xd3dde8, (ev.pow ? 0.5 : 0.22) * (Math.random() < 0.5 ? -1 : 1));
-          if (ev.pow) slashArc(ev.x, (ev.y || 0) + 1.3, ev.z, ev.ang, ev.range * 1.05, 0xffffff, -0.45, 0.26);
+          slashArc(ev.x, (ev.y || 0) + 1.25, ev.z, ev.ang, ev.range, 0xd3dde8, (0.55 + Math.random() * 0.25) * (Math.random() < 0.5 ? -1 : 1), 0.28);
+          if (ev.pow) slashArc(ev.x, (ev.y || 0) + 1.3, ev.z, ev.ang, ev.range * 1.05, 0xffffff, -0.75, 0.32);
           flashLight(ev.x + Math.cos(ev.ang) * 2.5, ev.z + Math.sin(ev.ang) * 2.5, 7, 0xe6eef6, 0.16, 0.5);
           break;
         }
