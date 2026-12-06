@@ -36,7 +36,9 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
   let Y0 = 0, curS = null;
   const gAt = (x, z) => (curS && groundAt ? groundAt(curS, x, z) : 0);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+  const COARSE = typeof matchMedia === 'function' && matchMedia('(pointer:coarse)').matches; // スマホ・タブレット
+  const PR0 = Math.min(window.devicePixelRatio || 1, COARSE ? 1.25 : 1.5);                   // スマホは画素の密度が高いので、上限を低めにする
+  renderer.setPixelRatio(PR0);
   renderer.shadowMap.enabled = true;
   // ブラウザがグラフィックボードを使わず、CPUで絵を描いているか(ハードウェア アクセラレーションが切れている等)。その場合はとても遅いので、最初から軽い画質にする
   let gpuName = '';
@@ -1109,7 +1111,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
     const hasFloat = renderer.extensions.has('EXT_color_buffer_float') || renderer.extensions.has('EXT_color_buffer_half_float');
     const type = hasFloat ? THREE.HalfFloatType : THREE.UnsignedByteType;
     const mk = (samples) => new THREE.WebGLRenderTarget(4, 4, { type, samples, depthBuffer: samples > 0 });
-    const rt = mk(4), a1 = mk(0), a2 = mk(0), b1 = mk(0), b2 = mk(0), c1 = mk(0), c2 = mk(0), r1 = mk(0);
+    const rt = mk(COARSE ? 2 : 4), a1 = mk(0), a2 = mk(0), b1 = mk(0), b2 = mk(0), c1 = mk(0), c2 = mk(0), r1 = mk(0);
     const pm = (fs, uniforms) => new THREE.ShaderMaterial({ vertexShader: SH.vsPost, fragmentShader: fs, uniforms, depthTest: false, depthWrite: false });
     const mBright = pm(SH.fsBright, { tDiffuse: { value: null }, uThreshold: { value: 0.85 } });
     const mBlur = pm(SH.fsBlur, { tDiffuse: { value: null }, uDir: { value: new THREE.Vector2() } });
@@ -1810,7 +1812,7 @@ export function createView(THREE, canvas, C, SPELLS, PROP, groundAt) {
   // 画質の段階(第18版): 0 ふつう / 1 解像度を落とす・影を粗く / 2 さらに解像度を落とし、影なし / 3 光の後処理もなし。遅い端末で game.js が自動で下げる
   function setQuality(q) {
     q = Math.max(0, Math.min(3, q | 0)); if (q === quality) return; quality = q;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5) * [1, 0.75, 0.6, software ? 0.4 : 0.5][q]);
+    renderer.setPixelRatio(PR0 * [1, 0.75, 0.6, software ? 0.4 : 0.5][q]);
     const size = q === 0 ? 2048 : 1024; if (sun.shadow.mapSize.x !== size) { sun.shadow.mapSize.set(size, size); if (sun.shadow.map) { sun.shadow.map.dispose(); sun.shadow.map = null; } }
     sun.castShadow = q < 2;
     resize(lastW, lastH);

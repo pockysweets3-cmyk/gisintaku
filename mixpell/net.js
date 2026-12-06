@@ -3,7 +3,7 @@
 // 送るのは自分の入力だけ(1秒に30回、数百バイト)。入力は少し先のコマぶんとして送り、全員ぶんそろったコマから進める。
 // 通信は「届かないことがある・順番が入れ替わることがある」前提: 毎回、直近の入力をまとめて送り直す。
 // 通信の口(transport)は差し替えられる: { id, send(msg), onmsg(msg, from), close() }。
-export const NET_VER = 1, GROUP = 2, WINDOW = 16, MAX_SEATS = 4;
+export const NET_VER = 2, GROUP = 2, WINDOW = 16, MAX_SEATS = 4;
 const HELLO_MS = 400, PEER_TIMEOUT = 3200, DROP_MS = 5000, NONE = -32768;
 
 // ---- 入力を小さな整数の並びにする。自分の入力も必ずこれを通す(全員が同じ値で計算するため) ----
@@ -22,7 +22,7 @@ export function unpackInput(a) {
 // 受け取ったものは信用しない: 形と範囲を確かめてから使う
 const okInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const okInput = (a) => Array.isArray(a) && a.length === 6 && okInt(a[0], 0, 511) && okInt(a[1], -7, 7) && okInt(a[2], -7, 7) && okInt(a[3], -6400, 6400) && okInt(a[4], 0, 800) && (a[5] === NONE || okInt(a[5], -500, 2000));
-const okEls = (e) => Array.isArray(e) && e.length === 3 && e.every((v) => okInt(v, 1, 8));
+const okEls = (e) => Array.isArray(e) && e.length === 3 && e.every((v) => okInt(v, 1, 10)); // 属性は10(第21版で獣・刃を足したのに 8 のままで、獣・刃を選ぶと相手に伝わらなかった)
 const okId = (s) => typeof s === 'string' && s.length > 0 && s.length <= 40;
 function okCfg(c) {
   return c && okInt(c.mid, 0, 2e9) && okInt(c.seed, 0, 0x7fffffff) && ['easy', 'normal', 'hard'].includes(c.diff) && okInt(c.delay, 2, 14)

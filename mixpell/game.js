@@ -1,6 +1,6 @@
 // game.js — 入力・カメラ・手応え・HUD・画面遷移。
 import * as THREE from 'three';
-import { C, SPELLS, PROP, NUM_EL, createMatch, step, neutralInput, autopilotInput, grabTarget, groundAt, skillsOf, staffNear, ultOf, DEFAULT_ELS, POW, ATK_KEYS, MOVE_KEYS, SPC_KEYS, SPELL_KEYS } from './logic.js';
+import { losBlocked, C, SPELLS, PROP, NUM_EL, createMatch, step, neutralInput, autopilotInput, grabTarget, groundAt, skillsOf, staffNear, ultOf, DEFAULT_ELS, POW, ATK_KEYS, MOVE_KEYS, SPC_KEYS, SPELL_KEYS } from './logic.js';
 import { createView, ELCOL, SPELL_COL, MAGE_COL, IMP_COL } from './view.js';
 import { createAudio } from './audio.js';
 import { createSession, createRunner, localTransport, p2pTransport, P2P_URL, packInput, hashState, GROUP } from './net.js';
@@ -168,7 +168,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!cam.locked && scene === 'play' && !paused && everLocked && !AUTO) setPaused(true);
   if (cam.locked) everLocked = true;
 });
-let everLocked = false;
+let everLocked = false, assistT = 0; const obSeen = {};
 
 // ---- タッチ操作 ----
 if (TOUCH) {
@@ -695,7 +695,8 @@ function drawHud(s, dt) {
     const ob = $('ob' + e.id);
     if (!e.alive) { ob.hidden = true; continue; }
     view.project(e.x, 3.25 + e.y, e.z, pj);
-    ob.hidden = !pj.vis; ob.style.left = (pj.x * 100) + '%'; ob.style.top = (pj.y * 100) + '%';
+    { const seen = pj.vis && (!me.alive || !losBlocked(s, cam.cx, cam.cz, e.x, e.z, cam.cy - 1.3, e.y + 0.6)); obSeen[e.id] = seen ? 0.2 : Math.max(0, (obSeen[e.id] || 0) - dt); } // 壁や建物の向こうにいる相手の体力バーは出さない(ちらつき止めに0.2秒だけ残す)
+    ob.hidden = !pj.vis || !(obSeen[e.id] > 0); ob.style.left = (pj.x * 100) + '%'; ob.style.top = (pj.y * 100) + '%';
     ob.firstElementChild.style.width = clamp(e.hp / C.HP * 100, 0, 100) + '%';
   }
   vig = Math.max(0, vig - dt * 2.2); $('vig').style.opacity = vig * (opt.lessFlash ? 0.35 : 1);
@@ -841,21 +842,25 @@ function playerInput(s, dt) {
   o.mx = fx * fwd - fz * str; o.mz = fz * fwd + fx * str;
   // 画面中央の線をたどり、最初に当たる相手・地面・段の壁を狙う(高さも渡す)
   const cp = Math.cos(cam.pitch), dx = cp * fx, dy = Math.sin(cam.pitch), dz = cp * fz;
-  let t = 60, ay = null, pg = groundAt(s, cam.cx, cam.cz);
-  for (let q = 0.5; q <= 60; q += 0.5) {
+  // (第27版) カメラと自分の間にある壁や段は数えない: 自分の位置より先から、0.25m きざみでたどる。建物にも当たる。何にも当たらなければ、線の先(60m)をそのまま狙う
+  const q0 = Math.max(0.5, ((e.x - cam.cx) * dx + (e.z - cam.cz) * dz) / (cp * cp || 1e-6) + 0.6);
+  let t = 60, ay = cam.cy + dy * 60, pg = groundAt(s, cam.cx + dx * q0, cam.cz + dz * q0);
+  for (let q = q0; q <= 60; q += 0.25) {
     const x = cam.cx + dx * q, y = cam.cy + dy * q, z = cam.cz + dz * q, g = groundAt(s, x, z);
     if (y <= g + 0.02) { t = q; ay = g - pg > 0.5 && y > pg + 0.3 ? y : g + 1.1; break; } // 段の壁ならその高さ、地面なら胸の高さ
+    let hitB = false; for (const b of s.blocks) if (!b.dead && Math.abs(x - b.x) < b.hw && Math.abs(z - b.z) < b.hd && y < b.y0 + b.levels * C.LEVEL_H && y > b.y0 - 0.2) { hitB = true; break; }
+    if (hitB) { t = q; ay = y; break; }
     pg = g;
   }
   for (const en of s.ents) { // 相手に重なっていれば、その相手を狙う
     if (!en.alive || en.id === ME) continue;
     const q = ((en.x - cam.cx) * dx + (en.z - cam.cz) * dz) / (cp * cp || 1e-6);
-    if (q < 1 || q > t + 0.5) continue;
+    if (q < q0 - 0.4 || q > t + 0.5) continue;
     const y = cam.cy + dy * q;
     if (Math.hypot(cam.cx + dx * q - en.x, cam.cz + dz * q - en.z) < (TOUCH ? 1.7 + q * 0.03 : 0.95) && y > en.y - (TOUCH ? 1.2 : 0.2) && y < en.y + (TOUCH ? 3.6 : 2.7)) { t = q; ay = clamp(y, en.y + 0.5, en.y + 2.0); }
   }
   let ax = cam.cx + dx * t - e.x, az = cam.cz + dz * t - e.z;
-  if (ax * fx + az * fz < 1.5) { ax = fx * 4; az = fz * 4; ay = null; }
+  if (ax * fx + az * fz < 1.5) { ax = fx * 4; az = fz * 4; ay = e.y + 1.2 + Math.tan(cam.pitch) * 4; } // すぐ足もとを狙ったとき: 前へ、視線の傾きのまま
   o.aim = Math.atan2(az, ax); o.aimDist = Math.hypot(ax, az); o.aimY = ay; o.hasAim = true;
   // 一瞬のクリックも取りこぼさない(Latch)。左 = 攻撃、右 = 特殊、Space = 移動スキル
   o.cast = inp.fire || inp.fireLatch || pad.fire; o.special = inp.spec || inp.specLatch || pad.spec; o.dodge = inp.dodge; o.jump = inp.jump; o.pick = inp.pick; o.ult = !!inp.ult; inp.jump = inp.pick = inp.ult = false;
@@ -876,6 +881,21 @@ function updateCamera(s, dt, now) {
   let tx = prev[ME].x + (me.x - prev[ME].x) * alphaNow, tz = prev[ME].z + (me.z - prev[ME].z) * alphaNow, dist = 7.6, gy = me.alive ? me.y : 0;
   if (!paused) {
     if (me.alive && !AUTO) {
+      if (TOUCH) { // スマホの狙い補助(第27版): 画面中央の近くに見えている相手がいると、(1) なぞる速さが落ちて止めやすい (2) 撃っている間は、視点がゆっくり相手へ寄る
+        let best = null, bd = 0.42;
+        for (const en of s.ents) {
+          if (!en.alive || en.id === ME || en.bt[7] > 0) continue;
+          const ex = en.x - cam.cx, ez = en.z - cam.cz, hd = Math.hypot(ex, ez); if (hd < 2 || hd > 45) continue;
+          let dyw = Math.atan2(ez, ex) - cam.yaw; dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw));
+          const dp = Math.atan2(en.y + 1.2 - cam.cy, hd) - cam.pitch, ang = Math.hypot(dyw, dp * 0.7);
+          if (ang < bd && !losBlocked(s, me.x, me.z, en.x, en.z, me.y, en.y)) { bd = ang; best = [dyw, dp]; }
+        }
+        assistT = inp.fire || inp.spec ? 0.5 : Math.max(0, assistT - dt);
+        if (best) {
+          if (bd < 0.16) { inp.mdx *= 0.5; inp.mdy *= 0.5; }
+          if (assistT > 0) { const k = Math.min(1, dt * (bd < 0.2 ? 7 : 3.5)); cam.yaw += best[0] * k; cam.pitch += best[1] * k; }
+        }
+      }
       cam.yaw += inp.mdx * 0.0024 + pad.rx * 2.8 * dt + ((keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0)) * 2.2 * dt;
       cam.pitch -= inp.mdy * 0.0020 + pad.ry * 1.8 * dt;
       if (!cam.locked && !pad.rx && !TOUCH) { // 視点を固定できないとき: 画面の端で回す
@@ -936,13 +956,13 @@ let lastFrameAt = 0, lastDrawAt = 0, lastSyncAt = 0;
 // 画質の自動調整(第18版): 遅い端末では、解像度 → 影 → 光の後処理 の順に軽くする。速さが戻れば、2回までは元に戻す
 let qLevel = 0, qLow = 0, qHigh = 0, qUps = 0, fpsEma = 60, showDbg = false;
 if (TOUCH) { $('tJump').hidden = false; $('tPause').hidden = false; }
-if (TOUCH && !view.software) { qLevel = 1; view.setQuality(1); } // スマホは一段軽い画質から(速ければ自動で上がる)
+if (TOUCH && !view.software) { qLevel = 2; qUps = 1; view.setQuality(2); } // スマホは軽い画質から(解像度60%・影なし)。速ければ1段だけ上がる
 if (view.software) { qLevel = 3; qUps = 9; view.setQuality(3); $('gpuNote').hidden = false; } // CPUで描いているブラウザ: 最初からいちばん軽く(上げ直さない)
 function autoQuality(rd) {
   if (rd <= 0 || rd > 0.4 || (state && state.phase === 'countdown')) return; // 始まってすぐの引っかかりは数えない
   fpsEma += (1 / rd - fpsEma) * Math.min(1, rd * 2);
   if (fpsEma < 42) { qLow += rd; qHigh = 0; } else if (fpsEma > 57) { qHigh += rd; qLow = 0; } else { qLow = Math.max(0, qLow - rd); qHigh = 0; }
-  if (qLow > 2.5 && qLevel < 3) { qLevel++; view.setQuality(qLevel); qLow = 0; fpsEma = 60; }
+  if (qLow > (TOUCH ? 1.2 : 2.5) && qLevel < 3) { qLevel++; view.setQuality(qLevel); qLow = 0; fpsEma = 60; }
   else if (qHigh > 25 && qLevel > 0 && qUps < 2) { qLevel--; qUps++; view.setQuality(qLevel); qHigh = 0; }
 }
 function frame(now) { requestAnimationFrame(frame); runFrame(now, 0.1, 40, false, false); }
