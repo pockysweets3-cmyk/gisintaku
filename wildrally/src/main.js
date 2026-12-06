@@ -519,7 +519,7 @@ const TOUCH_PACE = 0.66;
 const touch = { x: 0, y: 0, id: null, cx: 0, cy: 0 };
 const zone = $('stickZone'), stick = $('stick'), knob = stick.querySelector('i');
 zone.addEventListener('pointerdown', (e) => {
-  touch.id = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (_) {} snd.init();
+  touch.id = e.pointerId; try { zone.setPointerCapture(e.pointerId); } catch (_) {} snd.init(); dropFocus();
   const r = zone.getBoundingClientRect();
   const sr = stick.getBoundingClientRect(); touch.cx = sr.left + sr.width / 2; touch.cy = sr.top + sr.height / 2; // fixed centre
   moveStick(e);
@@ -598,7 +598,7 @@ function applyShot(p, type) {
   const fz = $('flickZone'), dot = $('flickDot');
   try { if ((+localStorage.getItem('wr.flicks') || 0) >= 6) $('flickHint').classList.add('gone'); } catch (_) {} // the gesture map fades after a few shots
   fz.addEventListener('pointerdown', (e) => {
-    e.preventDefault(); snd.init();
+    e.preventDefault(); snd.init(); dropFocus();
     try { fz.setPointerCapture(e.pointerId); } catch (_) {}
     if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {}
     Object.assign(flick, { id: e.pointerId, sx: e.clientX, sy: e.clientY, t0: performance.now(), trail: [] });
@@ -1835,7 +1835,11 @@ function pickCpu() {
   G.opts.p1 = ids[0]; G.opts.p2 = ids[1]; G.opts.p3 = ids[2];
   for (const k of [1, 2, 3]) G.opts['o' + k] = Math.floor(R() * Math.max(1, outfitCount(G.opts['p' + k])));
 }
+// a text box left focused (the room code) keeps the phone keyboard up over the stick and the flick area,
+// and every touch there types into it: let go of it whenever play starts
+function dropFocus() { const a = document.activeElement; if (a && a !== document.body && typeof a.blur === 'function') a.blur(); }
 function startMatch(opts = {}) {
+  dropFocus();
   if (!modelsDone) { modelsWait.then(() => startMatch(opts)); return; } // pressed during loading: start as soon as the models are in
   // touch screens: about 18% slower ball than with keyboard/mouse (0.8 -> 0.66 of the listed shot speeds)
   snd.init();
@@ -2198,6 +2202,7 @@ async function netHost() {
 async function netJoin() {
   const code = N.cleanCode($('netCode').value);
   if (code.length !== 4) { $('netCode').focus(); return; }
+  $('netCode').blur(); // close the phone keyboard as soon as the code is sent
   await N.open('guest', code, { c: G.opts.p0, o: G.opts.o0 }); netUi();
 }
 function netStartAsHost() {
@@ -2224,7 +2229,7 @@ function startNetMatch(st, slots) {
   const k = NET.role === 'host' ? 0 : slots.findIndex((s) => s && s.id === NET.myId); if (k < 0) return;
   const chars = slots.map((s, i) => (s ? [s.c, s.o | 0] : [st.cpu[i], 0])).slice(0, n);
   if (chars.some((c) => !CHARACTERS[c[0]])) return;
-  $('net').classList.add('hidden');
+  $('net').classList.add('hidden'); dropFocus();
   if (SURFACES[st.surface] && st.surface !== CFG.surface) { CFG.surface = st.surface; buildCourt(CFG.surface); }
   if (st.games) CFG.gamesToWin = st.games;
   G.net = true; G.autoplay = false; G.netEpoch = -1; lastApplied = null;
