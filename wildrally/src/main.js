@@ -2247,6 +2247,18 @@ async function exitNet() {
   if (!G.net && !N.NET.role) return;
   G.net = false; G.nmap = null; G.netFlip = false; await N.leave(); $('net').classList.add('hidden'); toMenu();
 }
+// phones: never let the browser zoom (a double tap or a two-finger touch zoomed the page and the controls stopped working)
+{
+  let lastEnd = 0;
+  document.addEventListener('touchend', (e) => { // a second tap within 0.35 s would be a double-tap zoom on iPhone
+    const now = e.timeStamp;
+    if (now - lastEnd < 350 && !(e.target.closest && e.target.closest('input,textarea'))) e.preventDefault();
+    lastEnd = now;
+  }, { passive: false });
+  for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }); // pinch (iPhone)
+  document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+  for (const id of ['flickZone', 'stickZone']) $(id).addEventListener('touchstart', (e) => e.preventDefault(), { passive: false }); // the play areas take no browser gestures at all
+}
 $('online').onclick = openNet;
 for (const ev of ['pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => snd.unlock(), { capture: true, passive: true });
 initGuide({ charDot, current: () => G.opts.p0, snd });

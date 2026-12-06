@@ -25,6 +25,7 @@ TYPE   : Dela Gothic One(見出し・数字・ボタン) + M PLUS Rounded 1c(本
   --ease:cubic-bezier(.23,1,.32,1);
 }
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+*{touch-action:manipulation} /* iPhone Safari ignores user-scalable=no; this stops double-tap zoom */
 html,body{margin:0;height:100%;background:var(--ink);overflow:hidden;font:700 15px/1.4 var(--body);color:var(--chalk);user-select:none;-webkit-user-select:none;touch-action:none}
 #app{position:fixed;inset:0} canvas{display:block} body.play canvas{cursor:crosshair}
 .hidden{display:none!important}
@@ -425,6 +426,6 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   </div>
 </div>
 
-<script type="module" src="./src/main.js?v=20261207a"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
+<script type="module" src="./src/main.js?v=20261207b"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
 </body>
 </html>
