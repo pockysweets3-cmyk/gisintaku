@@ -175,7 +175,8 @@ if (TOUCH) {
   const STICK_R = 52, LOOK = 2.6; // スティックの半径(px)、なぞった1pxを マウス何px ぶんに数えるか
   const press = (el, on) => { if (el) el.classList.toggle('down', on); };
   const btnDown = (kind) => {
-    if (kind === 'a') { inp.fire = true; inp.fireLatch = true; }
+    if (kind === 'a') { tch.rapid = true; inp.fireLatch = true; }   // 攻撃ボタン: 押している間、連射(溜めない)。押したままなぞれば、狙いながら撃ち続けられる
+    else if (kind === 'chg') { tch.charge = true; }                 // 溜めボタン: 押している間、溜める。離すと放つ
     else if (kind === 's') { inp.spec = true; inp.specLatch = true; }
     else if (kind === 'm') inp.dodge = true;
     else if (kind === 'u') inp.ult = true;
@@ -184,7 +185,7 @@ if (TOUCH) {
     else if (kind === 'ff') tch.ff = true;
     else if (kind === 'pause') setPaused(!paused && !menu);
   };
-  const btnUp = (kind) => { if (kind === 'a') inp.fire = false; else if (kind === 's') inp.spec = false; else if (kind === 'ff') tch.ff = false; };
+  const btnUp = (kind) => { if (kind === 'a') tch.rapid = false; else if (kind === 'chg') tch.charge = false; else if (kind === 's') inp.spec = false; else if (kind === 'ff') tch.ff = false; };
   const kindOf = (t) => { const el = t && t.closest && (t.closest('.sl') || t.closest('[data-tb]')); return el ? [el.dataset.tb || el.id.slice(3), el] : null; };
   const inPlay = () => scene === 'play' && !paused && !menu;
   addEventListener('touchstart', (e) => {
@@ -266,7 +267,7 @@ window.__goFull = () => { if (opt.full || (TOUCH && !STANDALONE)) enterFs(); };
   });
   $('a2hsOk').addEventListener('click', () => { $('a2hs').hidden = true; });
 }
-function touchReset() { tch.lx = tch.ly = 0; tch.ff = false; tch.ids.clear(); if (TOUCH) { $('stick').hidden = true; document.querySelectorAll('.down').forEach((el) => el.classList.remove('down')); } }
+function touchReset() { tch.lx = tch.ly = 0; tch.ff = false; tch.rapid = tch.charge = false; tch.ids.clear(); if (TOUCH) { $('stick').hidden = true; document.querySelectorAll('.down').forEach((el) => el.classList.remove('down')); } }
 
 function pollPad(dt) {
   const gps = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -681,6 +682,7 @@ function drawHud(s, dt) {
     if (el) { el.hidden = !show; if (show) for (let k = 0; k < 3; k++) { const d = el.children[k], st = me.impUp[k] ? hex(IMP_COL[k]) : me.impCd[k] > 0 ? 'rgba(43,33,53,.45)' : '#fff'; if (d.dataset.s !== st) { d.dataset.s = st; d.style.background = st; } } }
   }
   $('sl_a').classList.toggle('no', !okA); $('sl_s').classList.toggle('no', !okS);
+  if (TOUCH) { const c = $('tChg'); if (c.dataset.k !== me.atk) { c.dataset.k = me.atk; c.innerHTML = icon(me.atk); c.style.setProperty('--sc', hex(SPELL_COL[me.atk])); } c.classList.toggle('no', !okA); c.classList.toggle('on', me.state === 'charge'); }
   $('sl_s').querySelector('.cdv').style.height = (holding ? 0 : me.spcCd / SPELLS[me.spc].cd * 100) + '%';
   { const u = me.ult / C.ULT_MAX, el = $('sl_u'); el.querySelector('.cdv').style.height = ((1 - u) * 100) + '%'; el.classList.toggle('full', u >= 1); el.classList.toggle('act', me.state === 'ult'); } // 必殺技のゲージ
   const cd = me.dodgeCd / SPELLS[me.mov].cd;
@@ -863,8 +865,8 @@ function playerInput(s, dt) {
   if (ax * fx + az * fz < 1.5) { ax = fx * 4; az = fz * 4; ay = e.y + 1.2 + Math.tan(cam.pitch) * 4; } // すぐ足もとを狙ったとき: 前へ、視線の傾きのまま
   o.aim = Math.atan2(az, ax); o.aimDist = Math.hypot(ax, az); o.aimY = ay; o.hasAim = true;
   // 一瞬のクリックも取りこぼさない(Latch)。左 = 攻撃、右 = 特殊、Space = 移動スキル
-  o.cast = inp.fire || inp.fireLatch || pad.fire; o.special = inp.spec || inp.specLatch || pad.spec; o.dodge = inp.dodge; o.jump = inp.jump; o.pick = inp.pick; o.ult = !!inp.ult; inp.jump = inp.pick = inp.ult = false;
-  o.hold = !!(inp.fire || pad.fire); o.holdS = !!(inp.spec || pad.spec); // 押し続けると溜め
+  o.cast = inp.fire || inp.fireLatch || pad.fire || !!tch.rapid || !!tch.charge; o.special = inp.spec || inp.specLatch || pad.spec; o.dodge = inp.dodge; o.jump = inp.jump; o.pick = inp.pick; o.ult = !!inp.ult; inp.jump = inp.pick = inp.ult = false;
+  o.hold = !!(inp.fire || pad.fire || tch.charge); o.holdS = !!(inp.spec || pad.spec); // 押し続けると溜め
   inp.fireLatch = inp.specLatch = inp.dodge = false;
   return o;
 }
@@ -890,7 +892,7 @@ function updateCamera(s, dt, now) {
           const dp = Math.atan2(en.y + 1.2 - cam.cy, hd) - cam.pitch, ang = Math.hypot(dyw, dp * 0.7);
           if (ang < bd && !losBlocked(s, me.x, me.z, en.x, en.z, me.y, en.y)) { bd = ang; best = [dyw, dp]; }
         }
-        assistT = inp.fire || inp.spec ? 0.5 : Math.max(0, assistT - dt);
+        assistT = tch.rapid || tch.charge || inp.fire || inp.spec ? 0.5 : Math.max(0, assistT - dt);
         if (best) {
           if (bd < 0.16) { inp.mdx *= 0.5; inp.mdy *= 0.5; }
           if (assistT > 0) { const k = Math.min(1, dt * (bd < 0.2 ? 7 : 3.5)); cam.yaw += best[0] * k; cam.pitch += best[1] * k; }
@@ -955,7 +957,7 @@ function tick(s, getInput) {
 let lastFrameAt = 0, lastDrawAt = 0, lastSyncAt = 0;
 // 画質の自動調整(第18版): 遅い端末では、解像度 → 影 → 光の後処理 の順に軽くする。速さが戻れば、2回までは元に戻す
 let qLevel = 0, qLow = 0, qHigh = 0, qUps = 0, fpsEma = 60, showDbg = false;
-if (TOUCH) { $('tJump').hidden = false; $('tPause').hidden = false; }
+if (TOUCH) { $('tJump').hidden = false; $('tPause').hidden = false; $('tChg').hidden = false; }
 if (TOUCH && !view.software) { qLevel = 2; qUps = 1; view.setQuality(2); } // スマホは軽い画質から(解像度60%・影なし)。速ければ1段だけ上がる
 if (view.software) { qLevel = 3; qUps = 9; view.setQuality(3); $('gpuNote').hidden = false; } // CPUで描いているブラウザ: 最初からいちばん軽く(上げ直さない)
 function autoQuality(rd) {

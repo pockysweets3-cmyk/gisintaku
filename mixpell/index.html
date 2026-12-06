@@ -109,7 +109,7 @@ body.touch{touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none
 body.touch #how,body.touch .sl>kbd,body.touch .sl>.ms,body.touch #spec kbd,body.touch #pickup kbd,body.touch #cross.edge{display:none}
 body.touch #spell{left:auto;right:calc(env(safe-area-inset-right) + 0px);bottom:calc(env(safe-area-inset-bottom) + 0px);transform:none;width:260px;height:300px;display:block}
 body.touch #slots{display:block}
-body.touch .sl,#tJump,#tPause{position:absolute;pointer-events:auto;touch-action:none}
+body.touch .sl,#tJump,#tPause,#tChg{position:absolute;pointer-events:auto;touch-action:none}
 body.touch .sl{width:62px;height:62px;font-size:36px;border-radius:50%}
 body.touch .sl .cdv{border-radius:31px 31px 0 0}
 body.touch .sl.down,#tJump.down{scale:.9;box-shadow:0 1px 0 var(--ink)}
@@ -118,7 +118,12 @@ body.touch #sl_a .cdv{border-radius:46px 46px 0 0}
 body.touch #sl_m{right:118px;bottom:112px}
 body.touch #sl_s{right:34px;bottom:142px}
 body.touch #sl_u{right:132px;bottom:192px;border-radius:15px}
-#tJump{right:142px;bottom:28px;width:60px;height:60px;border-radius:50%;border:3px solid var(--ink);background:#fff;box-shadow:0 4px 0 var(--ink);display:grid;place-items:center;font-size:30px;color:var(--ink)}
+/* 溜めボタン: 攻撃と同じ絵で、二重の輪。溜めている間は輪が光る */
+#tChg{right:128px;bottom:26px;width:64px;height:64px;border-radius:50%;border:3px solid var(--ink);background:var(--sc,#fff);box-shadow:0 0 0 4px #fff,0 0 0 7px var(--ink),0 5px 0 7px var(--ink);display:grid;place-items:center;font-size:36px;color:var(--ink)}
+#tChg.down{scale:.92}
+#tChg.on{box-shadow:0 0 0 4px #ffd93b,0 0 0 7px var(--ink),0 0 18px 8px #ffd93b}
+#tChg.no{filter:grayscale(.95);opacity:.6}
+#tJump{right:214px;bottom:22px;width:56px;height:56px;border-radius:50%;border:3px solid var(--ink);background:#fff;box-shadow:0 4px 0 var(--ink);display:grid;place-items:center;font-size:30px;color:var(--ink)}
 #tPause{position:fixed;right:calc(env(safe-area-inset-right) + 12px);top:10px;width:40px;height:40px;border-radius:12px;border:3px solid var(--ink);background:rgba(255,255,255,.85);display:grid;place-items:center;font:900 16px/1 sans-serif;color:var(--ink);letter-spacing:2px}
 #stick{position:fixed;width:124px;height:124px;margin:-62px 0 0 -62px;border-radius:50%;border:3px solid rgba(255,255,255,.75);background:rgba(43,33,53,.22);pointer-events:none}
 #stick i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:rgba(255,255,255,.9);border:3px solid var(--ink)}
@@ -258,6 +263,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--fire)}
   </div>
   <div id="spell">
     <div id="slots"></div>
+    <div id="tChg" data-tb="chg" hidden></div>
     <div id="tJump" data-tb="jump" hidden>⤒</div>
   </div>
   <div id="stick" hidden><i></i></div>
