@@ -101,6 +101,7 @@ body.touch #chips{bottom:204px}
 #dia.need .db{background:var(--amber);border-color:var(--amber);color:var(--night)}
 #dia.need .db.hot{background:var(--red);border-color:var(--red);color:var(--ink)}
 #runCtl{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);display:flex;gap:14px}
+#rmap{position:absolute;left:50%;bottom:calc(100% + 8px);width:250px;height:180px;transform:translateX(-50%);pointer-events:none}
 .rc{position:relative;min-width:112px;height:64px;border-radius:4px;background:rgba(10,16,34,.9);border:3px solid var(--line);color:var(--ink);font-family:var(--disp);font-weight:900;letter-spacing:.06em;font-size:20px;transition:transform .1s}
 .rc:active{transform:scale(.95)}.rc.on{background:var(--amber);border-color:var(--amber);color:var(--night);box-shadow:0 0 0 3px rgba(255,182,39,.35),0 0 22px rgba(255,182,39,.75)}
 body.touch .db kbd,body.touch .rc kbd{display:none}
@@ -131,7 +132,7 @@ body.touch .db kbd,body.touch .rc kbd{display:none}
   <button id="btnThrow" class="rbtn hide" data-down="throw">投げる</button>
   <button id="btnFF" class="rbtn hide" data-act="ff" aria-label="早送り">▶▶</button>
   <div id="dia" class="hide"><button class="db b2" data-down="t2"><kbd>W</kbd>二</button><button class="db b3" data-down="t3"><kbd>A</kbd>三</button><button class="db b1" data-down="t1"><kbd>D</kbd>一</button><button class="db b0" data-down="t0"><kbd>S</kbd>本</button></div>
-  <div id="runCtl" class="hide"><button class="rc" data-down="stop"><kbd>S</kbd>止まる</button><button class="rc" data-down="go"><kbd>W</kbd>走る</button></div>
+  <div id="runCtl" class="hide"><canvas id="rmap" width="500" height="360"></canvas><button class="rc" data-down="stop"><kbd>S</kbd>止まる</button><button class="rc" data-down="go"><kbd>W</kbd>走る</button></div>
   <button id="btnPause" data-act="pause" aria-label="一時停止">II</button>
 </div>
 <div id="banner"></div>

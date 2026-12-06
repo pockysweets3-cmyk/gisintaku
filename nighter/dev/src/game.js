@@ -110,9 +110,9 @@
   // 通信対戦を始める。部屋を作った側が後攻
   G.startNet = function () {
     const N = BB.Net, user = BB.userTeam(G.save), host = N.role === 'host'; G.bot = false; G.turbo = 1;
-    begin(host ? new BB.Match(N.peerTeam, user, { innings: N.innings }) : new BB.Match(user, N.peerTeam, { innings: N.innings }), -1, { host });
+    const k = host ? BB.kits(N.peerTeam, user) : BB.kits(user, N.peerTeam); begin(new BB.Match(k[0], k[1], { innings: N.innings }), -1, { host });
   };
-  G.startMatch = function (oppIdx) { const s = G.save; begin(new BB.Match(BB.makeCpuTeam(oppIdx), BB.userTeam(s), { innings: s.innings }), oppIdx, null); };
+  G.startMatch = function (oppIdx) { const s = G.save, k = BB.kits(BB.makeCpuTeam(oppIdx), BB.userTeam(s)); begin(new BB.Match(k[0], k[1], { innings: s.innings }), oppIdx, null); };
   function begin(match, oppIdx, net) {
     G.m = match; G.net = net; G.oppIdx = oppIdx; G.clock.run++; G.speed = 1; G.slow = 1; G.live = null; G.freeze = 0; G.strong = false; G.bunt = false; G.marks = [];
     UI.showHud(); R.drawBoard(G.m); G.phase = 'idle';
@@ -194,8 +194,23 @@
       UI.setMode('none'); zs.cursor = null; zs.aim = null; zs.gauge = null;
       const two = m.strikes === 2, res = await playAnim(con, pitch, out.seed);
       if (res.foul && con.bunt && two) { ev = m.strike('swing'); UI.banner('スリーバント失敗', 'bad', 0.9); } else ev = m.play(res); UI.hud(m);
+      if (res.voided) { UI.banner('3アウト\n得点なし', 'bad', 1.1); await wait(1.0); }
     }
+    if (G.net) await syncMatch(m);
     await showEvents(ev);
+  }
+  // 通信対戦: 一球ごとに進行役の試合の状態(回・アウト・カウント・得点・走者)を送り、相手はずれていたら合わせる
+  function matchState(m) { return { i: m.inning, h: m.half, o: m.outs, b: m.balls, s: m.strikes, sc: m.score.slice(), bi: m.batIdx.slice(), ov: !!m.over, dr: !!m.draw, bs: m.bases.map(p => p ? m.bat.lineup.findIndex(l => l.p === p) : -1) }; }
+  async function syncMatch(m) {
+    if (G.net.host) { BB.Net.send({ k: 'm', s: matchState(m) }); return; }
+    let mm; const t0 = performance.now(); await until(() => (mm = BB.Net.take('m')) || performance.now() - t0 > 4000 || undefined); const s = mm && mm.s; if (!s) return;
+    const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, mine = matchState(m);
+    if (JSON.stringify(mine) === JSON.stringify(s)) return;
+    if (!int(s.i, 1, 99) || !int(s.h, 0, 1) || !int(s.o, 0, 2) || !int(s.b, 0, 3) || !int(s.s, 0, 2) || !Array.isArray(s.sc) || !int(s.sc[0], 0, 999) || !int(s.sc[1], 0, 999) || !Array.isArray(s.bs) || !Array.isArray(s.bi)) return;
+    console.warn('試合の状態を進行役に合わせた', JSON.stringify(mine), JSON.stringify(s));
+    m.inning = s.i; m.half = s.h; m.outs = s.o; m.balls = s.b; m.strikes = s.s; m.score = [s.sc[0], s.sc[1]]; if (int(s.bi[0], 0, 9999) && int(s.bi[1], 0, 9999)) m.batIdx = [s.bi[0], s.bi[1]]; m.over = !!s.ov; m.draw = !!s.dr;
+    for (let h = 0; h < 2; h++) while (m.line[h].length < m.inning - (h > m.half ? 1 : 0)) m.line[h].push(0);
+    m.bases = [0, 1, 2].map(k => int(s.bs[k], 0, 8) ? m.bat.lineup[s.bs[k]].p : null); UI.hud(m); R.drawBoard(m); R.setRunners(m.bases);
   }
 
   // 自分で投げる: 球種とコースを決め、輪が重なる瞬間にもう一度押す
@@ -266,7 +281,7 @@
   async function playAnim(con, pitch, seed) {
     const m = G.m, userBats = m.bat.isUser, net = G.net, guest = net && !net.host;
     const L = G.live = net ? BB.u.withSeed(seed || 1, () => new BB.Live(con, m.playCtx(), { userField: true, userRun: true })) : new BB.Live(con, m.playCtx(), { userField: !userBats && !G.bot, userRun: userBats && !G.bot });
-    if (net) { BB.Net.q.s = []; BB.Net.q.i = []; BB.Net.q.e = []; } let sendAcc = 0;
+    if (net) { BB.Net.q.s = []; BB.Net.q.i = []; BB.Net.q.e = []; } let sendAcc = 0; if (guest && !L.type) L.passive = true;
     const fl = L.fl, bc = R.chars.bat; G.phase = 'play'; G.update = null;
     if (L.type === 'foul') {
       G.update = (dt) => { L.step(dt); R.setBall(BB.ballAt(fl, L.t), true); };
@@ -299,7 +314,7 @@
         if (guest) { let sm, last = null; while ((sm = BB.Net.take('s'))) last = sm; if (last) L.apply(last.s); }
         else { let im; while ((im = BB.Net.take('i'))) { const a = im.a; if (userBats && /^t[0-3]$/.test(a)) L.chooseThrow(+a[1]); else if (!userBats && (a === 'go' || a === 'stop')) L.setRun(a === 'go'); } }
       }
-      L.step(dt); if (guest && !L.type) L.done = false;
+      L.step(dt);
       if (net && net.host && !L.type) { sendAcc += dt / (G.slow || 1); if (sendAcc > 0.09) { sendAcc = 0; BB.Net.send({ k: 's', s: L.snap() }); } }
       const t = L.t; let bp;
       if (L.type === 'hr' || !L.fielded) bp = BB.ballAt(fl, t);
@@ -330,29 +345,29 @@
         else if (sliding || r.sl === t) { c.speed = 0; c.setMode('slide'); }
         else if (mv) { R.faceTo(c, p.nx, p.nz); c.speed = r.jog ? 4 : 6.5; c.setMode(r.jog ? 'hrjog' : 'run'); } else { c.speed = 0; c.setMode('ready'); }
       });
-      if (ctl === 'field' || (net && ctl)) G.slow = L.need && L.runners.some(r => L.moving(r)) ? 0.3 : 1; if (ctl === 'field') UI.diaState(L);
+      if (ctl === 'field' || (net && ctl)) G.slow = L.need && L.runners.some(r => L.moving(r)) ? 0.3 : 1; if (ctl === 'field') UI.diaState(L); else if (ctl === 'run') UI.runMap(L, bp, baseXY);
     };
     let res;
     if (guest && !L.type) { const em = await until(() => BB.Net.take('e')); res = unpackRes(L, em.res); }
-    else { await until(() => L.done); res = L.result(); if (net && net.host && !L.type) BB.Net.send({ k: 'e', res: packRes(L, res) }); }
+    else { await until(() => L.done); res = L.result(); if (net && net.host && !L.type) { BB.Net.send({ k: 's', s: L.snap() }); BB.Net.send({ k: 'e', res: packRes(L, res) }); } }
     G.slow = 1; G.speed = 1; G.ctl = null; UI.setMode('none'); R.landMark = null;
     if (res.type !== 'hr') { const good = res.type === 'hit'; UI.banner(res.desc.length > 9 ? res.desc.replace(' ', '\n') : res.desc, good ? 'hot' : res.type === 'error' ? 'cool' : '', 1.15); if (good) { A.cheer(0.3 + res.hit * 0.2); R.cheer = 1.2; } await wait(1.05); } else await wait(0.8);
     R.setBall(null); G.phase = 'idle'; G.update = null; G.live = null; return res;
   }
 
   // 打球の結果を、走者の番号(両方の画面で同じ並び)に直して送る・受け取る
-  function packRes(L, res) { const ix = p => L.runners.findIndex(r => r.pl === p); return { sacBunt: !!res.sacBunt, type: res.type, desc: res.desc, outs: res.outs, runs: res.runs, hit: res.hit, error: !!res.error, sacFly: !!res.sacFly, batterOut: !!res.batterOut, bases: res.bases.map(p => p ? ix(p) : -1), scorers: res.scorers.map(ix) }; }
+  function packRes(L, res) { const ix = p => L.runners.findIndex(r => r.pl === p); return { voided: !!res.voided, sacBunt: !!res.sacBunt, type: res.type, desc: res.desc, outs: res.outs, runs: res.runs, hit: res.hit, error: !!res.error, sacFly: !!res.sacFly, batterOut: !!res.batterOut, bases: res.bases.map(p => p ? ix(p) : -1), scorers: res.scorers.map(ix) }; }
   function unpackRes(L, d) {
     d = d || {}; const n = L.runners.length, ok = i => Number.isInteger(i) && i >= 0 && i < n, int = (v, a, b) => Number.isInteger(v) ? clamp(v, a, b) : a;
     const types = ['flyout', 'groundout', 'dp', 'fc', 'error', 'hit'];
-    return { sacBunt: !!d.sacBunt, fl: L.fl, foul: L.foul, type: types.includes(d.type) ? d.type : 'groundout', desc: typeof d.desc === 'string' ? d.desc.slice(0, 40) : '', outs: int(d.outs, 0, 3), runs: int(d.runs, 0, 4), hit: int(d.hit, 0, 4), error: !!d.error, sacFly: !!d.sacFly, batterOut: !!d.batterOut,
+    return { voided: !!d.voided, sacBunt: !!d.sacBunt, fl: L.fl, foul: L.foul, type: types.includes(d.type) ? d.type : 'groundout', desc: typeof d.desc === 'string' ? d.desc.slice(0, 40) : '', outs: int(d.outs, 0, 3), runs: int(d.runs, 0, 4), hit: int(d.hit, 0, 4), error: !!d.error, sacFly: !!d.sacFly, batterOut: !!d.batterOut,
       bases: [0, 1, 2].map(i => Array.isArray(d.bases) && ok(d.bases[i]) ? L.runners[d.bases[i]].pl : null), scorers: (Array.isArray(d.scorers) ? d.scorers : []).filter(ok).map(i => L.runners[i].pl) };
   }
   // 送球・走塁の操作。通信対戦で部屋に入った側は、進行役へ送る(自分の画面にもすぐ反映する)
   function playInput(a) {
-    const L = G.live; if (!L || G.phase !== 'play') return false; let ok = false;
-    if (G.ctl === 'field' && a[0] === 't') { L.chooseThrow(+a[1]); ok = true; } else if (G.ctl === 'run' && (a === 'go' || a === 'stop')) ok = L.setRun(a === 'go');
-    if (G.net && !G.net.host && (ok || a[0] === 't')) BB.Net.send({ k: 'i', a });
+    const L = G.live; if (!L || G.phase !== 'play') return false; let ok = false; const thr = G.ctl === 'field' && a[0] === 't', run = G.ctl === 'run' && (a === 'go' || a === 'stop');
+    if (G.net && !G.net.host) { if (thr || run) { BB.Net.send({ k: 'i', a }); ok = true; } } // 部屋に入った側は進行役へ送るだけ。結果は届いた状態で見る
+    else if (thr) { L.chooseThrow(+a[1]); ok = true; } else if (run) ok = L.setRun(a === 'go');
     if (G.ctl === 'run' && (a === 'go' || a === 'stop')) UI.runSel(a);
     return ok;
   }

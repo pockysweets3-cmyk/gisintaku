@@ -199,6 +199,15 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const ps = s.roster.filter(p => p.type === 'P').sort((a, b) => BB.overall(b) - BB.overall(a));
     if (!s.roster.find(p => p.id === s.pitcherId) && ps[0]) s.pitcherId = ps[0].id;
   };
+  // ユニホーム: 2チームが似た色なら、先攻(ビジター)が色つきの上着に着替える。両方の画面で同じ結果になる
+  BB.kits = function (away, home) {
+    const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), d = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
+    const a = away.colors, h = home.colors; if (d(a.uni, h.uni) >= 150 && d(a.cap, h.cap) >= 110) return [away, home];
+    const alt = [a.cap, '#243a73', '#7a1f2b', '#1f6b4a', '#d9a521', '#5b3a8c', '#59647d', '#f4f1e6', '#16181f', '#2aa7c9'];
+    const uni = alt.find(c => d(c, h.uni) >= 150 && d(c, h.cap) >= 110) || alt.slice().sort((x, y) => Math.min(d(y, h.uni), d(y, h.cap)) - Math.min(d(x, h.uni), d(x, h.cap)))[0];
+    const cap = d(a.cap, h.cap) >= 110 && d(a.cap, uni) >= 60 ? a.cap : ['#f4f1e6', '#16181f'].sort((x, y) => d(y, h.cap) + d(y, uni) - d(x, h.cap) - d(x, uni))[0];
+    return [Object.assign({}, away, { colors: { cap, uni, acc: d(a.acc, uni) >= 110 ? a.acc : '#f4f1e6' } }), home];
+  };
   BB.userTeam = function (s) {
     const byId = {}; s.roster.forEach(p => byId[p.id] = p);
     return { key: 'user', name: s.teamName, short: s.teamName.slice(0, 4), str: 0, colors: s.colors || BB.USER_COLORS, lineup: s.lineup.map(l => ({ slot: l.slot, p: byId[l.id] })), pitcher: byId[s.pitcherId], isUser: true };

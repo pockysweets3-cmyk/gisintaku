@@ -242,14 +242,18 @@
       for (const r of this.runners) {
         if (r.state !== 'run' || t < r.t0) continue;
         let lim = r.adv * C.BASE; if (r.cap != null && t < this.tGo) lim = Math.min(lim, r.cap);
-        if (r.pos < lim) r.pos = Math.min(lim, r.pos + r.spd * dt);
+        const p0 = r.pos; if (r.pos < lim) r.pos = Math.min(lim, r.pos + r.spd * dt);
+        if (this.passive) continue; // 通信対戦で部屋に入った側: 位置だけ進め、判定は進行役から届いた状態に従う
+        const hb = this.holder && !this.dead ? this.holder.base : null;
+        if (hb != null && r.pos > p0) { const k = Math.floor(r.pos / C.BASE + 1e-6); if (k >= 1 && p0 < k * C.BASE - 1e-6 && (r.from + k) % 4 === hb && r.from + k <= 4) { r.pos = k * C.BASE; if (this.tag && this.tag.r === r) this.tag = null; this.addOut(r, r.forced && k === 1, hb); continue; } }
         if (r.adv > 0 && r.pos >= r.adv * C.BASE - 1e-6) {
           r.arrT = t; this.lastAct = t;
-          if (r.from + r.adv >= 4) { r.state = 'home'; if (!this.dead) { this.runs++; this.scorers.push(r.pl); } this.ev.push({ k: 'score', r }); }
+          if (r.from + r.adv >= 4) { r.state = 'home'; if (!this.dead) { this.runs++; this.scorers.push(r.pl); this.ev.push({ k: 'score', r }); } }
           else { r.state = 'hold'; this.ev.push({ k: 'arrive', r, base: r.from + r.adv }); }
         }
       }
       if (this.type === 'hr') { if (t >= this.endAt) this.done = true; return; }
+      if (this.passive) return;
       if (!this.fielded && t >= it.t) {
         this.fielded = true; this.lastAct = t; this.holder = { slot: it.f.slot, x: it.x, z: it.z, arm: it.f.arm }; this.readyAt = this.tReady;
         if (this.caught) {
@@ -260,7 +264,7 @@
       if (this.tag && t >= this.tag.at) { const g = this.tag; this.tag = null; this.lastAct = t; if (g.r.state === 'run') this.addOut(g.r, false, g.base); else this.ev.push({ k: 'safe', base: g.base }); }
       if (this.throw && t >= this.throw.t1) {
         const b = this.throw.base; this.throw = null; this.lastAct = t; const cs = coverSlot(b, it.f.slot, it.x);
-        this.holder = { slot: cs, x: C.BASES[b].x, z: C.BASES[b].z, arm: (this.ctx.defense[cs] || { arm: 50 }).arm }; this.ev.push({ k: 'recv', base: b, slot: cs });
+        this.holder = { slot: cs, x: C.BASES[b].x, z: C.BASES[b].z, arm: (this.ctx.defense[cs] || { arm: 50 }).arm, base: b }; this.ev.push({ k: 'recv', base: b, slot: cs });
         let r = null; for (const q of this.runners) if (this.moving(q) && (q.from + q.adv) % 4 === b && (!r || q.adv * C.BASE - q.pos < r.adv * C.BASE - r.pos)) r = q;
         if (r && !this.dead) { if (r.forced && r.adv === 1) this.addOut(r, true, b); else this.tag = { r, at: t + 0.15, base: b }; }
         else if (this.runners.some(q => q.arrT != null && t - q.arrT < 1.2 && (q.from + q.adv) % 4 === b)) this.ev.push({ k: 'safe', base: b });
@@ -285,12 +289,13 @@
       if (!s || !fin(s.t) || !Array.isArray(s.R) || s.R.length !== n || this.type) return;
       const pos = o => o && fin(o.x) && fin(o.z);
       s.R.forEach((a, i) => { const r = this.runners[i]; if (!Array.isArray(a) || !fin(a[0]) || !Number.isInteger(a[1]) || !['run', 'hold', 'out', 'home'].includes(a[2])) return;
-        if (r.state !== a[2]) { if (a[2] === 'out' && !(r.isBatter && this.caught)) { const lo = (s.ol || []).find(x => x.i === i); this.ev.push({ k: 'out', base: lo && okB(lo.base) && lo.base >= 0 ? lo.base : (r.from + Math.max(1, a[1])) % 4, r }); } else if (a[2] === 'home') this.ev.push({ k: 'score', r }); }
+        if (r.state !== a[2]) { if (a[2] === 'hold' && r.state === 'run' && a[1] > 0) this.ev.push({ k: 'arrive', r, base: r.from + a[1] }); if (a[2] === 'out' && !(r.isBatter && this.caught)) { const lo = (s.ol || []).find(x => x.i === i); this.ev.push({ k: 'out', base: lo && okB(lo.base) && lo.base >= 0 ? lo.base : (r.from + Math.max(1, a[1])) % 4, r }); } else if (a[2] === 'home') this.ev.push({ k: 'score', r }); }
         r.pos = Math.max(0, Math.min(4 * C.BASE, a[0])); r.adv = Math.max(0, Math.min(4, a[1])); r.state = a[2]; if (fin(a[3])) r.t0 = a[3]; r.arrT = fin(a[4]) && a[4] >= 0 ? a[4] : (a[2] === 'home' ? s.t : null); r.cap = fin(a[5]) && a[5] >= 0 ? a[5] : null; if (a[2] === 'out' && r.isBatter && this.caught) r.silent = true; });
       if (!this.fielded && s.f) { this.ev.push({ k: this.caught ? 'catch' : 'field' }); }
       const hadThrow = this.throw;
       this.t = s.t; this.outs = s.o | 0; this.runs = s.r | 0; this.dead = !!s.d; this.endAt = fin(s.e) ? s.e : 0; this.fielded = !!s.f; this.need = !!s.n; this.readyAt = fin(s.ra) && s.ra >= 0 ? s.ra : 1e9; this.lastAct = fin(s.la) ? s.la : s.t; this.throws = s.th | 0;
-      this.holder = s.h && pos(s.h) && C.FPOS[s.h.slot] ? { slot: s.h.slot, x: s.h.x, z: s.h.z, arm: fin(s.h.arm) ? s.h.arm : 50 } : null;
+      this.holder = s.h && pos(s.h) && C.FPOS[s.h.slot] ? { slot: s.h.slot, x: s.h.x, z: s.h.z, arm: fin(s.h.arm) ? s.h.arm : 50, base: okB(s.h.base) && s.h.base >= 0 ? s.h.base : undefined } : null;
+      if (hadThrow && !(s.tw && s.tw.t0 === hadThrow.t0) && this.holder && this.holder.base === hadThrow.base) this.ev.push({ k: 'recv', base: hadThrow.base, slot: this.holder.slot });
       this.throw = s.tw && fin(s.tw.fx) && fin(s.tw.fz) && okB(s.tw.base) && s.tw.base >= 0 && fin(s.tw.t0) && fin(s.tw.t1) ? { fx: s.tw.fx, fz: s.tw.fz, base: s.tw.base, t0: s.tw.t0, t1: s.tw.t1, slot: C.FPOS[s.tw.slot] ? s.tw.slot : 'P' } : null;
       if (this.throw && (!hadThrow || hadThrow.t0 !== this.throw.t0)) this.ev.push({ k: 'throw', base: this.throw.base, slot: this.throw.slot });
       this.tag = s.tg && okI(s.tg.i) && fin(s.tg.at) && okB(s.tg.base) ? { r: this.runners[s.tg.i], at: s.tg.at, base: Math.max(0, s.tg.base) } : null;
@@ -303,7 +308,7 @@
       if (this.type === 'foul') { res.desc = 'ファウル'; res.bases = this.ctx.bases.slice(); return res; }
       if (this.type === 'hr') { res.hit = 4; res.desc = areaName(fl) + 'へのホームラン'; return res; }
       const third = this.dead ? this.outLog[this.outLog.length - 1] : null;
-      if (third && (third.force || third.fly || (third.r.isBatter && third.base === 1))) { res.runs = 0; res.scorers = []; }
+      if (third && (third.force || third.fly || (third.r.isBatter && third.base === 1))) { if (res.runs > 0) res.voided = true; res.runs = 0; res.scorers = []; }
       for (const r of this.runners) { if (r.state === 'out' || r.state === 'home') continue; const b = r.from + Math.floor((r.pos + 0.01) / C.BASE); if (b >= 1 && b <= 3) res.bases[b - 1] = r.pl; }
       const B = this.batter, it = this.it, pn = C.POS_NAME[it.f.slot], inf = !isOF(it.f.slot), nOut = this.outs;
       if (this.caught) {

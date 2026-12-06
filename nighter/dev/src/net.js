@@ -5,6 +5,7 @@
   const C = BB.C, PFX = 'hoshizora-nighter-v1-';
   const N = BB.Net = { tp: null, role: null, q: {}, peerTeam: null, innings: 3, state: 'idle', code: '', cb: {} };
   const test = /[?&]bc=1/.test(location.search);
+  const lag = +((/[?&]lag=(\d+)/.exec(location.search) || [])[1] || 0); let lagT = 0; // 確認用: 届くまでの遅れ(ミリ秒)をまねる
   N.available = () => test || (!!window.RTCPeerConnection && !/claudeusercontent|claude\.ai$/.test(location.hostname));
   const num = (v, a, b, d) => (typeof v === 'number' && isFinite(v)) ? Math.min(b, Math.max(a, v)) : d;
   const str = (v, n, d) => typeof v === 'string' && v.length ? v.slice(0, n) : d;
@@ -50,7 +51,7 @@
   function wire(c) { c.on('open', () => { N.tp = { send: o => c.send(o), close: () => c.close() }; opened(); }); c.on('data', incoming); c.on('close', closed); c.on('error', closed); }
   // 確認用: 同じブラウザの2つのタブを BroadcastChannel でつなぐ(?bc=1)
   function bcStart(code, role) { const ch = new BroadcastChannel('nighter-' + code); N.tp = { send: o => ch.postMessage({ f: role, d: JSON.parse(JSON.stringify(o)) }), close: () => { try { ch.postMessage({ f: role, bye: 1 }); ch.close(); } catch (e) { } } };
-    ch.onmessage = e => { const m = e.data; if (!m || m.f === role) return; if (m.bye) return closed(); if (m.hi) { if (role === 'host') { ch.postMessage({ f: role, hi: 1 }); } opened(); return; } incoming(m.d); }; if (role === 'guest') ch.postMessage({ f: role, hi: 1 }); }
+    ch.onmessage = e => { const m = e.data; if (!m || m.f === role) return; if (m.bye) return closed(); if (m.hi) { if (role === 'host') { ch.postMessage({ f: role, hi: 1 }); } opened(); return; } if (lag) { lagT = Math.max(lagT, performance.now() + lag * (0.6 + Math.random() * 0.8)); setTimeout(() => incoming(m.d), lagT - performance.now()); } else incoming(m.d); }; if (role === 'guest') ch.postMessage({ f: role, hi: 1 }); }
   N.host = async function () {
     N.close(); N.role = 'host'; N.state = 'wait'; N.code = String(1000 + Math.floor(Math.random() * 9000));
     if (test) return bcStart(N.code, 'host');

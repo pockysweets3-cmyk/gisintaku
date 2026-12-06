@@ -274,6 +274,20 @@
   };
   // 走塁: 選んだほうのボタンを光らせる
   UI.runSel = function (a) { document.querySelectorAll('#runCtl .rc').forEach(b => b.classList.toggle('on', !!a && b.dataset.down === a)); };
+  // 攻撃側の小さな地図: 球・走者・野手がいまどこにいるか
+  UI.runMap = function (L, bp, baseXY) {
+    const cv = $('#rmap'), g = cv.getContext('2d'), W = cv.width, H = cv.height, s = Math.min(W / 190, H / 134), X = x => W / 2 + x * s, Y = z => H - 20 - z * s, DEG = Math.PI / 180;
+    g.clearRect(0, 0, W, H);
+    g.beginPath(); g.moveTo(X(0), Y(0)); for (let a = -45; a <= 45; a += 5) { const r = BB.wallDist(a * DEG); g.lineTo(X(Math.sin(a * DEG) * r), Y(Math.cos(a * DEG) * r)); } g.closePath(); g.fillStyle = 'rgba(16,58,38,.92)'; g.fill(); g.lineWidth = 2; g.strokeStyle = 'rgba(244,241,230,.55)'; g.stroke();
+    g.beginPath(); C.BASES.forEach((b, i) => i ? g.lineTo(X(b.x), Y(b.z)) : g.moveTo(X(b.x), Y(b.z))); g.closePath(); g.fillStyle = 'rgba(150,98,52,.9)'; g.fill();
+    g.fillStyle = '#f4f1e6'; C.BASES.forEach(b => g.fillRect(X(b.x) - 6, Y(b.z) - 6, 12, 12));
+    g.fillStyle = 'rgba(160,190,255,.8)'; for (const k in C.FPOS) { const c = BB.R.chars[k]; if (c && c.visible) { g.beginPath(); g.arc(X(c.x), Y(c.z), 6, 0, 7); g.fill(); } }
+    for (const r of L.runners) { if (r.state === 'out' || r.state === 'home' || (r.isBatter && r.pos <= 0)) continue; const p = baseXY(Math.min(r.pos, 4 * C.BASE - 0.01), r.from), x = X(p.x), y = Y(p.z);
+      if (L.moving(r)) { const b = C.BASES[(r.from + r.adv) % 4]; g.strokeStyle = '#ffb627'; g.lineWidth = 4; g.setLineDash([8, 6]); g.beginPath(); g.moveTo(x, y); g.lineTo(X(b.x), Y(b.z)); g.stroke(); g.setLineDash([]); }
+      g.beginPath(); g.arc(x, y, 13, 0, 7); g.fillStyle = '#ffb627'; g.fill(); g.lineWidth = 4; g.strokeStyle = '#0a1022'; g.stroke(); }
+    if (bp) { const x = X(bp.x), y = Y(bp.z), hgt = Math.max(0, bp.y || 0); if (hgt > 1.5) { g.beginPath(); g.arc(x, y, 11 + Math.min(26, hgt * 0.8), 0, 7); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 3; g.stroke(); }
+      g.beginPath(); g.arc(x, y, 9, 0, 7); g.fillStyle = '#fff'; g.shadowColor = '#fff'; g.shadowBlur = 18; g.fill(); g.shadowBlur = 0; g.lineWidth = 3.5; g.strokeStyle = '#ff4d3d'; g.stroke(); }
+  };
   UI.chips = function (pitcher, sel) {
     const keys = ['ST'].concat(Object.keys(pitcher.pitches)), best = BB.bestOf(pitcher);
     UI.el.chips.innerHTML = keys.map((k, i) => { const lv = k === 'ST' ? 0 : pitcher.pitches[k]; return '<button class="chip' + (k === sel ? ' sel' : '') + '" data-act="ptype" data-k="' + k + '"><kbd>' + (i + 1) + '</kbd>' + C.PITCHES[k].name + (k === best ? '<b class="best">★</b>' : '') + '<span class="dir">' + dirFor(k, pitcher) + '</span>' + (lv ? '<span class="lv">' + [1, 2, 3, 4, 5].map(n => '<i class="' + (n <= lv ? 'on' : '') + '"></i>').join('') + '</span>' : '') + '</button>'; }).join('');
