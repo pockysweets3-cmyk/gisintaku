@@ -306,7 +306,8 @@
     result() {
       const fl = this.fl, res = { fl, foul: this.foul, type: this.type, desc: '', outs: this.outs, runs: this.runs, scorers: this.scorers.slice(), hit: 0, error: false, bases: [null, null, null], batterOut: false };
       if (this.type === 'foul') { res.desc = 'ファウル'; res.bases = this.ctx.bases.slice(); return res; }
-      if (this.type === 'hr') { res.hit = 4; res.desc = areaName(fl) + 'へのホームラン'; return res; }
+      // ホームランは、塁上の走者と打者の全員が得点(演出が終わるまでに本塁へ着いたかどうかは関係ない)
+      if (this.type === 'hr') { res.hit = 4; res.runs = this.runners.length; res.scorers = this.runners.map(r => r.pl); res.desc = areaName(fl) + 'へのホームラン'; return res; }
       const third = this.dead ? this.outLog[this.outLog.length - 1] : null;
       if (third && (third.force || third.fly || (third.r.isBatter && third.base === 1))) { if (res.runs > 0) res.voided = true; res.runs = 0; res.scorers = []; }
       for (const r of this.runners) { if (r.state === 'out' || r.state === 'home') continue; const b = r.from + Math.floor((r.pos + 0.01) / C.BASE); if (b >= 1 && b <= 3) res.bases[b - 1] = r.pl; }

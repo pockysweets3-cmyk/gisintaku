@@ -30,14 +30,18 @@
     BB.Net.cb.onChange = () => { if (UI.tab === 'net' && G.phase === 'menu') UI.showHub(); };
     BB.Net.cb.onReady = () => { if (G.phase === 'menu') { UI.el.screen.innerHTML = ''; UI.el.screen.className = 'hide'; G.startNet(); } };
     bindInput(); UI.showTitle(); window.addEventListener('resize', R.resize);
-    let last = performance.now();
-    function loop(now) {
-      requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-      if (G.paused) { R.frame(dt, 0); return; }
+    let last = performance.now(), lastRaf = last;
+    // 通信対戦中は、実時間どおりに進める(遅い端末でも相手とずれない)。画面が隠れて描画が止まっても、タイマーで試合だけ進める
+    function step(now, bg) {
+      const dt = Math.min(G.net ? (bg ? 1.2 : 0.25) : 0.05, Math.max(0, (now - last) / 1000)); last = now;
+      if (G.paused) { if (!bg) R.frame(Math.min(dt, 0.05), 0); return; }
       let gdt = dt * G.speed * (G.turbo || 1) * (G.slow || 1); if (G.freeze > 0) { G.freeze -= dt; gdt = 0; }
       let rem = gdt; while (rem > 1e-6) { const d = Math.min(rem, 1 / 60); stepKeys(d); tickClock(d); if (G.update) G.update(d); rem -= d; }
-      R.frame(dt, gdt);
+      R.frame(Math.min(dt, 0.05), gdt); // 隠れていても選手の動きの時間は進める(動きの終わりを待つ処理があるため)
     }
+    function loop(now) { requestAnimationFrame(loop); lastRaf = now; step(now, false); }
+    const bgTick = () => { const now = performance.now(); if (G.net && now - lastRaf > 250) step(now, true); };
+    try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},40)'], { type: 'text/javascript' }))); w.onmessage = bgTick; } catch (e) { setInterval(bgTick, 40); }
     requestAnimationFrame(loop); window.__ready = true;
   };
   G.fullscreen = function () {
@@ -114,7 +118,7 @@
   };
   G.startMatch = function (oppIdx) { const s = G.save, k = BB.kits(BB.makeCpuTeam(oppIdx), BB.userTeam(s)); begin(new BB.Match(k[0], k[1], { innings: s.innings }), oppIdx, null); };
   function begin(match, oppIdx, net) {
-    G.m = match; G.net = net; G.oppIdx = oppIdx; G.clock.run++; G.speed = 1; G.slow = 1; G.live = null; G.freeze = 0; G.strong = false; G.bunt = false; G.marks = [];
+    G.m = match; G.net = net; G.oppIdx = oppIdx; G.pn = 0; G.clock.run++; G.speed = 1; G.slow = 1; G.live = null; G.freeze = 0; G.strong = false; G.bunt = false; G.marks = [];
     UI.showHud(); R.drawBoard(G.m); G.phase = 'idle';
     runMatch().catch(e => { if (e !== CANCEL) { console.error(e); } });
   }
@@ -202,8 +206,9 @@
   // 通信対戦: 一球ごとに進行役の試合の状態(回・アウト・カウント・得点・走者)を送り、相手はずれていたら合わせる
   function matchState(m) { return { i: m.inning, h: m.half, o: m.outs, b: m.balls, s: m.strikes, sc: m.score.slice(), bi: m.batIdx.slice(), ov: !!m.over, dr: !!m.draw, bs: m.bases.map(p => p ? m.bat.lineup.findIndex(l => l.p === p) : -1) }; }
   async function syncMatch(m) {
-    if (G.net.host) { BB.Net.send({ k: 'm', s: matchState(m) }); return; }
-    let mm; const t0 = performance.now(); await until(() => (mm = BB.Net.take('m')) || performance.now() - t0 > 4000 || undefined); const s = mm && mm.s; if (!s) return;
+    const n = ++G.pn; if (G.net.host) { BB.Net.send({ k: 'm', n, s: matchState(m) }); return; }
+    // 同じ球の番号のものだけ使う(遅れて届いた古い状態で巻き戻さない)
+    let mm = null; const t0 = performance.now(); await until(() => { let x; while ((x = BB.Net.take('m'))) if (x.n >= n) { mm = x; return true; } return performance.now() - t0 > 6000 || undefined; }); const s = mm && mm.n === n && mm.s; if (!s) return;
     const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, mine = matchState(m);
     if (JSON.stringify(mine) === JSON.stringify(s)) return;
     if (!int(s.i, 1, 99) || !int(s.h, 0, 1) || !int(s.o, 0, 2) || !int(s.b, 0, 3) || !int(s.s, 0, 2) || !Array.isArray(s.sc) || !int(s.sc[0], 0, 999) || !int(s.sc[1], 0, 999) || !Array.isArray(s.bs) || !Array.isArray(s.bi)) return;

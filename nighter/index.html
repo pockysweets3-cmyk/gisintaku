@@ -504,7 +504,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const v = p[key]; return Math.round(5 + Math.pow(v / 10, 2) * 1.25);
   };
   // 球種: ストレートと変化球3つまで(合わせて4つ)。覚えられる変化球と得意な球は投手ごとに違う
-  BB.MAX_BREAK = 3;
+  BB.MAX_BREAK = 3; BB.VER = 'v9';
   const hashId = p => { const s = String(p.fid || p.id || p.name || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   BB.bestOf = function (p) { if (p.best === 'ST' || (p.best && p.pitches[p.best])) return p.best; const ks = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x]); return !ks.length || hashId(p) % 4 === 0 ? 'ST' : ks[0]; };
   BB.pitchPool = function (p) { const own = Object.keys(p.pitches), rest = ['SL', 'CT', 'CV', 'FK', 'CH', 'SN', 'SH'].filter(k => !p.pitches[k]); let h = hashId(p) || 1; const out = own.slice(); while (out.length < 5 && rest.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; out.push(rest.splice((h >>> 8) % rest.length, 1)[0]); } return out; };
@@ -820,7 +820,8 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     result() {
       const fl = this.fl, res = { fl, foul: this.foul, type: this.type, desc: '', outs: this.outs, runs: this.runs, scorers: this.scorers.slice(), hit: 0, error: false, bases: [null, null, null], batterOut: false };
       if (this.type === 'foul') { res.desc = 'ファウル'; res.bases = this.ctx.bases.slice(); return res; }
-      if (this.type === 'hr') { res.hit = 4; res.desc = areaName(fl) + 'へのホームラン'; return res; }
+      // ホームランは、塁上の走者と打者の全員が得点(演出が終わるまでに本塁へ着いたかどうかは関係ない)
+      if (this.type === 'hr') { res.hit = 4; res.runs = this.runners.length; res.scorers = this.runners.map(r => r.pl); res.desc = areaName(fl) + 'へのホームラン'; return res; }
       const third = this.dead ? this.outLog[this.outLog.length - 1] : null;
       if (third && (third.force || third.fly || (third.r.isBatter && third.base === 1))) { if (res.runs > 0) res.voided = true; res.runs = 0; res.scorers = []; }
       for (const r of this.runners) { if (r.state === 'out' || r.state === 'home') continue; const b = r.from + Math.floor((r.pos + 0.01) / C.BASE); if (b >= 1 && b <= 3) res.bases[b - 1] = r.pl; }
@@ -1756,7 +1757,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       + '<div class="optrow"><span>音</span>' + seg('sound', [[1, 'あり'], [0, 'なし']], sv.sound ? 1 : 0) + '</div>'
       + (inMatch ? '' : '<div class="optrow"><span>イニング</span>' + seg('inn', [[3, '3'], [6, '6'], [9, '9']], sv.innings) + '</div><div class="optrow"><span>チーム名</span><div style="display:flex;gap:6px"><input id="tname" maxlength="12" value="' + esc(sv.teamName) + '" style="flex:1;min-width:0;min-height:44px;background:var(--night);border:2px solid var(--line);border-radius:4px;color:var(--ink);font:inherit;padding:0 10px"><button class="btn" data-act="rename" style="min-height:44px;padding:0 12px">変更</button></div></div>')
       + '<div class="klist"><kbd>マウス / ドラッグ</kbd><span>カーソルを動かす</span><kbd>クリック / Space</kbd><span>振る・投げる</span><kbd>Shift</kbd><span>強振の切り替え</span><kbd>1〜6</kbd><span>球種</span><kbd>A W D S</kbd><span>守備: 三塁・二塁・一塁・本塁へ送球(矢印キーも可)</span><kbd>W / S</kbd><span>走塁: 走る・止まる</span><kbd>B</kbd><span>バントの構え(もう一度で戻す)</span><kbd>Esc</kbd><span>一時停止</span></div>'
-      + '<div class="go"><button class="btn pri" data-act="close" id="mfirst">' + (inMatch ? '再開' : '閉じる') + '</button>' + '<button class="btn" data-act="fs">全画面</button>' + (inMatch ? '<button class="btn danger" data-act="quit">試合をやめる</button>' : '<button class="btn danger" data-act="reset">チームを作り直す</button>') + '</div></div>';
+      + '<div class="go"><button class="btn pri" data-act="close" id="mfirst">' + (inMatch ? '再開' : '閉じる') + '</button>' + '<button class="btn" data-act="fs">全画面</button><small style="align-self:center;color:var(--dim);font-family:var(--led)">' + BB.VER + '</small>' + (inMatch ? '<button class="btn danger" data-act="quit">試合をやめる</button>' : '<button class="btn danger" data-act="reset">チームを作り直す</button>') + '</div></div>';
     $('#mfirst').focus();
   };
 
@@ -1930,14 +1931,18 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     BB.Net.cb.onChange = () => { if (UI.tab === 'net' && G.phase === 'menu') UI.showHub(); };
     BB.Net.cb.onReady = () => { if (G.phase === 'menu') { UI.el.screen.innerHTML = ''; UI.el.screen.className = 'hide'; G.startNet(); } };
     bindInput(); UI.showTitle(); window.addEventListener('resize', R.resize);
-    let last = performance.now();
-    function loop(now) {
-      requestAnimationFrame(loop); const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
-      if (G.paused) { R.frame(dt, 0); return; }
+    let last = performance.now(), lastRaf = last;
+    // 通信対戦中は、実時間どおりに進める(遅い端末でも相手とずれない)。画面が隠れて描画が止まっても、タイマーで試合だけ進める
+    function step(now, bg) {
+      const dt = Math.min(G.net ? (bg ? 1.2 : 0.25) : 0.05, Math.max(0, (now - last) / 1000)); last = now;
+      if (G.paused) { if (!bg) R.frame(Math.min(dt, 0.05), 0); return; }
       let gdt = dt * G.speed * (G.turbo || 1) * (G.slow || 1); if (G.freeze > 0) { G.freeze -= dt; gdt = 0; }
       let rem = gdt; while (rem > 1e-6) { const d = Math.min(rem, 1 / 60); stepKeys(d); tickClock(d); if (G.update) G.update(d); rem -= d; }
-      R.frame(dt, gdt);
+      R.frame(Math.min(dt, 0.05), gdt); // 隠れていても選手の動きの時間は進める(動きの終わりを待つ処理があるため)
     }
+    function loop(now) { requestAnimationFrame(loop); lastRaf = now; step(now, false); }
+    const bgTick = () => { const now = performance.now(); if (G.net && now - lastRaf > 250) step(now, true); };
+    try { const w = new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},40)'], { type: 'text/javascript' }))); w.onmessage = bgTick; } catch (e) { setInterval(bgTick, 40); }
     requestAnimationFrame(loop); window.__ready = true;
   };
   G.fullscreen = function () {
@@ -2014,7 +2019,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
   };
   G.startMatch = function (oppIdx) { const s = G.save, k = BB.kits(BB.makeCpuTeam(oppIdx), BB.userTeam(s)); begin(new BB.Match(k[0], k[1], { innings: s.innings }), oppIdx, null); };
   function begin(match, oppIdx, net) {
-    G.m = match; G.net = net; G.oppIdx = oppIdx; G.clock.run++; G.speed = 1; G.slow = 1; G.live = null; G.freeze = 0; G.strong = false; G.bunt = false; G.marks = [];
+    G.m = match; G.net = net; G.oppIdx = oppIdx; G.pn = 0; G.clock.run++; G.speed = 1; G.slow = 1; G.live = null; G.freeze = 0; G.strong = false; G.bunt = false; G.marks = [];
     UI.showHud(); R.drawBoard(G.m); G.phase = 'idle';
     runMatch().catch(e => { if (e !== CANCEL) { console.error(e); } });
   }
@@ -2102,8 +2107,9 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
   // 通信対戦: 一球ごとに進行役の試合の状態(回・アウト・カウント・得点・走者)を送り、相手はずれていたら合わせる
   function matchState(m) { return { i: m.inning, h: m.half, o: m.outs, b: m.balls, s: m.strikes, sc: m.score.slice(), bi: m.batIdx.slice(), ov: !!m.over, dr: !!m.draw, bs: m.bases.map(p => p ? m.bat.lineup.findIndex(l => l.p === p) : -1) }; }
   async function syncMatch(m) {
-    if (G.net.host) { BB.Net.send({ k: 'm', s: matchState(m) }); return; }
-    let mm; const t0 = performance.now(); await until(() => (mm = BB.Net.take('m')) || performance.now() - t0 > 4000 || undefined); const s = mm && mm.s; if (!s) return;
+    const n = ++G.pn; if (G.net.host) { BB.Net.send({ k: 'm', n, s: matchState(m) }); return; }
+    // 同じ球の番号のものだけ使う(遅れて届いた古い状態で巻き戻さない)
+    let mm = null; const t0 = performance.now(); await until(() => { let x; while ((x = BB.Net.take('m'))) if (x.n >= n) { mm = x; return true; } return performance.now() - t0 > 6000 || undefined; }); const s = mm && mm.n === n && mm.s; if (!s) return;
     const int = (v, a, b) => Number.isInteger(v) && v >= a && v <= b, mine = matchState(m);
     if (JSON.stringify(mine) === JSON.stringify(s)) return;
     if (!int(s.i, 1, 99) || !int(s.h, 0, 1) || !int(s.o, 0, 2) || !int(s.b, 0, 3) || !int(s.s, 0, 2) || !Array.isArray(s.sc) || !int(s.sc[0], 0, 999) || !int(s.sc[1], 0, 999) || !Array.isArray(s.bs) || !Array.isArray(s.bi)) return;
