@@ -192,7 +192,7 @@ function hudUpdate(dt) {
   $('sand').style.opacity = clamp(G.sandT / 1.2, 0, 1) * 0.85;
   if (m === 'result' && G.resultT > 1.3) {
     const key = G.racers.map((r) => r.rank + (r.fin ? 'f' : '')).join(); // ほかの人がゴールしたら表を更新する
-    if (key !== HUD.resKey) { HUD.resKey = key; $('rpos').textContent = p.rank;
+    if (key !== HUD.resKey) { HUD.resKey = key; $('rpos').textContent = p.rank; $('rows').classList.toggle('many', G.racers.length > 6);
       $('rows').innerHTML = G.racers.slice().sort((a, b) => a.rank - b.rank).map((r) => `<div${r.isPlayer ? ' class="me"' : ''}><b>${r.rank}</b><i style="background-image:url(${ICON[r.def.id]})"></i><span>${r.def.name}${NET.on && r.owner >= 0 ? ' ' + (r.owner + 1) + 'P' : ''}</span><span>${r.fin ? fmtT(r.finT) : '走行中'}</span></div>`).join(''); }
     if (!HUD.res) { HUD.res = true; $('result').hidden = false; if (!$('again').hidden) $('again').focus(); $('slots').hidden = true; $('rank').hidden = true; }
   }
@@ -353,7 +353,7 @@ function loop() {
     if (Q.t > 2) { if (Q.low / Q.t > 0.6) { setQ(Q.lv + 1); Q.floor = Q.lv; } else if (Q.hi / Q.t > 0.9 && Q.lv > Q.floor) setQ(Q.lv - 1); Q.t = Q.low = Q.hi = 0; }
   }
   if (perfOn) perfShow(real);
-  const rc = G.mode === 'race' || G.mode === 'count'; if (document.body.classList.contains('racing') !== rc) document.body.classList.toggle('racing', rc);
+  const rc = G.mode === 'race' || G.mode === 'count' || G.mode === 'result'; if (document.body.classList.contains('racing') !== rc) document.body.classList.toggle('racing', rc);
   const gw = !(GFX.soft && G.mode === 'title'); if ($('gpuw').hidden !== gw) $('gpuw').hidden = gw;
   advance(now);
   const p = G.player; if (G.mode === 'race' || G.mode === 'result') { SND.drive(p.state === 'ride' ? clamp(p.v / 50, 0, 1) : 0.1, p.drift.on && !p.air ? 1 + p.drift.lvl * 0.3 : 0); SND.level = (ridS(p) - TRK.startS) / (TRK.goalS - TRK.startS) > 0.75 ? 2 : 1; } else SND.drive(0, 0);

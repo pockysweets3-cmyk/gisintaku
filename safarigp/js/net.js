@@ -40,7 +40,7 @@ const NET = {
 
   onJoin(key) {
     if (!this.host) return;
-    if (this.mem.length >= TUNE.racers) { this.tr.to(key, { t: 'no', why: 'full' }); return; }
+    if (this.mem.length >= ANIMALS.length) { this.tr.to(key, { t: 'no', why: 'full' }); return; }
     let id = 1; while (this.mem.some((m) => m.id === id)) id++;
     const m = { id, animal: this.freeAnimal(undefined, id), key }; this.mem.push(m); this.keys[key] = m; this.seen[key] = performance.now();
     this.tr.to(key, { t: 'hi', me: id }); this.room();
@@ -88,7 +88,7 @@ const NET = {
     if (!this.host) return;
     const seed = newSeed ? (Math.random() * 1e6) | 0 : G.seed, hum = this.mem.map((m) => ({ a: m.animal, o: m.id })), used = hum.map((h) => h.a);
     const cpu = ANIMALS.map((_, i) => i).filter((i) => !used.includes(i)); for (let i = cpu.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [cpu[i], cpu[j]] = [cpu[j], cpu[i]]; }
-    cpu.length = Math.max(0, TUNE.racers - hum.length); for (let i = 0; i < cpu.length; i++) cpu[i] = { a: cpu[i], o: -1 }; // 空いた席は、残りの動物からくじでCPUを入れる
+    cpu.length = Math.max(0, TUNE.racers - hum.length); for (let i = 0; i < cpu.length; i++) cpu[i] = { a: cpu[i], o: -1 }; // 6人より少ないときだけ、残りの動物からくじでCPUを入れる。部屋は動物の数(10)まで
     const ro = [...cpu.slice(0, 2), ...hum, ...cpu.slice(2)];
     this.phase = 'race'; this.tr.all({ t: 'go', seed, ro }); UI.startNet(seed, ro); this.room();
   },
