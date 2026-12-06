@@ -82,10 +82,11 @@
     h += '<div class="trait">' + (tr ? tr.name + '　' + tr.desc : '') + '</div><div class="pot">伸びしろ ' + p.pot + '</div>';
     if (p.type === 'P') {
       h += statRow(p, 'velo', '球速', BB.veloScore(p.velo), 165).replace('<span class="v">' + p.velo + '</span>', '<span class="v">' + p.velo + '</span>') + statRow(p, 'control', '制球', p.control, 99) + statRow(p, 'stamina', 'スタミナ', p.stamina, 99);
-      const own = Object.keys(p.pitches);
-      own.forEach(k => { const lv = p.pitches[k], cost = BB.pitchCost(p, k), can = lv < 5 && p.pot > 0 && sv.coins >= cost; h += '<div class="stat"><span>' + C.PITCHES[k].name + '</span><span class="bar" style="--v:' + lv * 20 + '%"></span><span class="v">' + lv + '</span><button class="up" data-act="pitchup" data-k="' + k + '"' + (can ? '' : ' disabled') + '><b>+1</b>◎' + cost + '</button></div>'; });
-      const rest = Object.keys(C.PITCHES).filter(k => k !== 'ST' && !p.pitches[k]);
-      if (rest.length && own.length < 5) { const cost = BB.pitchCost(p, rest[0]), can = p.pot > 1 && sv.coins >= cost; h += '<div class="acts">' + rest.map(k => '<button class="up" data-act="pitchup" data-k="' + k + '"' + (can ? '' : ' disabled') + '><b>' + C.PITCHES[k].name + '</b>◎' + cost + '</button>').join('') + '</div>'; }
+      const own = Object.keys(p.pitches), best = BB.bestOf(p);
+      if (best === 'ST') h += '<div class="stat"><span><b class="best">★</b>ストレート</span><span></span><span class="v"></span><span></span></div>';
+      own.forEach(k => { const lv = p.pitches[k], cost = BB.pitchCost(p, k), can = lv < 5 && p.pot > 0 && sv.coins >= cost; h += '<div class="stat"><span>' + (k === best ? '<b class="best">★</b>' : '') + C.PITCHES[k].name + '</span><span class="bar" style="--v:' + lv * 20 + '%"></span><span class="v">' + lv + '</span><button class="up" data-act="pitchup" data-k="' + k + '"' + (can ? '' : ' disabled') + '><b>+1</b>◎' + cost + '</button></div>'; });
+      const rest = BB.pitchPool(p).filter(k => !p.pitches[k]);
+      if (rest.length && own.length < BB.MAX_BREAK) { const cost = BB.pitchCost(p, rest[0]), can = p.pot > 1 && sv.coins >= cost; h += '<div class="acts">' + rest.map(k => '<button class="up" data-act="pitchup" data-k="' + k + '"' + (can ? '' : ' disabled') + '><b>' + C.PITCHES[k].name + '</b>◎' + cost + '</button>').join('') + '</div>'; }
     } else {
       h += statRow(p, 'meet', 'ミート', p.meet, 99) + statRow(p, 'power', 'パワー', p.power, 99) + statRow(p, 'speed', '走力', p.speed, 99) + statRow(p, 'field', '守備', p.field, 99) + statRow(p, 'arm', '肩', p.arm, 99);
     }
@@ -98,7 +99,7 @@
   }
   function candHtml(p, foot, sub) {
     const tr = p.trait ? C.TRAITS[p.trait] : null; const mini = (l, v, shown) => '<div class="mini"><span>' + l + '</span><span class="bar" style="--v:' + v + '%"></span><span class="v">' + (shown == null ? v : shown) + '</span></div>';
-    const b = p.type === 'P' ? mini('球速', BB.veloScore(p.velo), p.velo) + mini('制球', p.control) + mini('スタミナ', p.stamina) + '<div class="pt">' + Object.keys(p.pitches).map(k => '<span>' + C.PITCHES[k].name + ' ' + p.pitches[k] + '</span>').join('') + '</div>'
+    const b = p.type === 'P' ? mini('球速', BB.veloScore(p.velo), p.velo) + mini('制球', p.control) + mini('スタミナ', p.stamina) + '<div class="pt">' + (BB.bestOf(p) === 'ST' ? '<span>ストレート<b class="best">★</b></span>' : '') + Object.keys(p.pitches).map(k => '<span>' + C.PITCHES[k].name + (k === BB.bestOf(p) ? '<b class="best">★</b>' : '') + ' ' + p.pitches[k] + '</span>').join('') + '</div>'
       : mini('ミート', p.meet) + mini('パワー', p.power) + mini('走力', p.speed) + mini('守備', p.field) + mini('肩', p.arm);
     return '<div class="cand"><div class="hd"><b>' + esc(p.name) + '</b><span>' + BB.overall(p) + '</span></div><div class="ty">' + (sub ? esc(sub) + '　' : '') + C.CAT_JA[p.pos] + '・' + handJa(p) + '・' + p.arch + '　伸びしろ ' + p.pot + '</div><div class="tr">' + (tr ? tr.name : '') + '</div>' + b + '<div class="foot">' + foot + '</div></div>';
   }
@@ -214,6 +215,7 @@
       // 試合中
       case 'pinfo': if (!G.m || G.phase === 'menu') break; a.ui(); G.pause(true); UI.playerInfo(d.k === 'bat' ? G.m.batter : G.m.pitcher); break;
       case 'strong': G.toggleStrong(); break;
+      case 'bunt': G.toggleBunt(); break;
       case 'swing': G.action('swing'); break;
       case 'throw': G.action('throw'); break;
       case 'ff': G.toggleFF(); break;
@@ -234,7 +236,7 @@
     m.innerHTML = '<div class="dlg"><h2>' + (inMatch ? '一時停止' : '設定') + '</h2>'
       + '<div class="optrow"><span>音</span>' + seg('sound', [[1, 'あり'], [0, 'なし']], sv.sound ? 1 : 0) + '</div>'
       + (inMatch ? '' : '<div class="optrow"><span>イニング</span>' + seg('inn', [[3, '3'], [6, '6'], [9, '9']], sv.innings) + '</div><div class="optrow"><span>チーム名</span><div style="display:flex;gap:6px"><input id="tname" maxlength="12" value="' + esc(sv.teamName) + '" style="flex:1;min-width:0;min-height:44px;background:var(--night);border:2px solid var(--line);border-radius:4px;color:var(--ink);font:inherit;padding:0 10px"><button class="btn" data-act="rename" style="min-height:44px;padding:0 12px">変更</button></div></div>')
-      + '<div class="klist"><kbd>マウス / ドラッグ</kbd><span>カーソルを動かす</span><kbd>クリック / Space</kbd><span>振る・投げる</span><kbd>Shift</kbd><span>強振の切り替え</span><kbd>1〜6</kbd><span>球種</span><kbd>A W D S</kbd><span>守備: 三塁・二塁・一塁・本塁へ送球(矢印キーも可)</span><kbd>W / S</kbd><span>走塁: 走る・止まる</span><kbd>Esc</kbd><span>一時停止</span></div>'
+      + '<div class="klist"><kbd>マウス / ドラッグ</kbd><span>カーソルを動かす</span><kbd>クリック / Space</kbd><span>振る・投げる</span><kbd>Shift</kbd><span>強振の切り替え</span><kbd>1〜6</kbd><span>球種</span><kbd>A W D S</kbd><span>守備: 三塁・二塁・一塁・本塁へ送球(矢印キーも可)</span><kbd>W / S</kbd><span>走塁: 走る・止まる</span><kbd>B</kbd><span>バントの構え(もう一度で戻す)</span><kbd>Esc</kbd><span>一時停止</span></div>'
       + '<div class="go"><button class="btn pri" data-act="close" id="mfirst">' + (inMatch ? '再開' : '閉じる') + '</button>' + '<button class="btn" data-act="fs">全画面</button>' + (inMatch ? '<button class="btn danger" data-act="quit">試合をやめる</button>' : '<button class="btn danger" data-act="reset">チームを作り直す</button>') + '</div></div>';
     $('#mfirst').focus();
   };
@@ -245,7 +247,7 @@
     const row = (l, v, shown) => '<div class="stat ro"><span>' + l + '</span><span class="bar" style="--v:' + v + '%"></span><span class="v">' + (shown == null ? v : shown) + '</span></div>';
     let b, today = '';
     if (p.type === 'P') {
-      b = row('球速', BB.veloScore(p.velo), p.velo) + row('制球', p.control) + row('スタミナ', p.stamina) + Object.keys(p.pitches).map(k => row(C.PITCHES[k].name, p.pitches[k] * 20, p.pitches[k])).join('');
+      b = row('球速', BB.veloScore(p.velo), p.velo) + row('制球', p.control) + row('スタミナ', p.stamina) + (BB.bestOf(p) === 'ST' ? row('ストレート ★', 60, '') : '') + Object.keys(p.pitches).map(k => row(C.PITCHES[k].name + (k === BB.bestOf(p) ? ' ★' : ''), p.pitches[k] * 20, p.pitches[k])).join('');
       if (st) today = st.pk + '奪三振　被安打' + st.ph + '　失点' + st.pr;
     } else {
       b = row('ミート', p.meet) + row('パワー', p.power) + row('走力', p.speed) + row('守備', p.field) + row('肩', p.arm);
@@ -270,17 +272,20 @@
     $('#cardB').innerHTML = '<div class="who"><small>' + m.order + '番 ' + C.SLOT_JA[it.slot] + '</small>' + esc(b.name) + '</div><div class="sub">' + meters(b) + '<span>' + st.ab + '打数' + st.h + '安打</span><span class="tr">' + tb + '</span></div>';
     $('#cardP').innerHTML = '<div class="who"><small>投</small>' + esc(p.name) + '</div><div class="sub"><span class="tr">' + tp + '</span><span>' + m.pitchCount[1 - m.half] + '球</span><span class="sta' + (left < 0.3 ? ' low' : '') + '" style="--v:' + Math.round(left * 100) + '%"></span></div>';
   };
+  // 走塁: 選んだほうのボタンを光らせる
+  UI.runSel = function (a) { document.querySelectorAll('#runCtl .rc').forEach(b => b.classList.toggle('on', !!a && b.dataset.down === a)); };
   UI.chips = function (pitcher, sel) {
-    const keys = ['ST'].concat(Object.keys(pitcher.pitches));
-    UI.el.chips.innerHTML = keys.map((k, i) => { const lv = k === 'ST' ? 0 : pitcher.pitches[k]; return '<button class="chip' + (k === sel ? ' sel' : '') + '" data-act="ptype" data-k="' + k + '"><kbd>' + (i + 1) + '</kbd>' + C.PITCHES[k].name + '<span class="dir">' + dirFor(k, pitcher) + '</span>' + (lv ? '<span class="lv">' + [1, 2, 3, 4, 5].map(n => '<i class="' + (n <= lv ? 'on' : '') + '"></i>').join('') + '</span>' : '') + '</button>'; }).join('');
+    const keys = ['ST'].concat(Object.keys(pitcher.pitches)), best = BB.bestOf(pitcher);
+    UI.el.chips.innerHTML = keys.map((k, i) => { const lv = k === 'ST' ? 0 : pitcher.pitches[k]; return '<button class="chip' + (k === sel ? ' sel' : '') + '" data-act="ptype" data-k="' + k + '"><kbd>' + (i + 1) + '</kbd>' + C.PITCHES[k].name + (k === best ? '<b class="best">★</b>' : '') + '<span class="dir">' + dirFor(k, pitcher) + '</span>' + (lv ? '<span class="lv">' + [1, 2, 3, 4, 5].map(n => '<i class="' + (n <= lv ? 'on' : '') + '"></i>').join('') + '</span>' : '') + '</button>'; }).join('');
   };
   // 送球先のボタン: 走者が向かっている塁を光らせ、投げられる間は枠を強調する
   UI.diaState = function (L) { let k = L.need ? 'n' : ''; const hot = [0, 0, 0, 0]; for (const r of L.runners) if (L.moving(r)) hot[(r.from + r.adv) % 4] = 1; k += hot.join(''); if (k === UI._dia) return; UI._dia = k; $('#dia').classList.toggle('need', !!L.need); document.querySelectorAll('#dia .db').forEach(b => b.classList.toggle('hot', !!hot[+b.dataset.down[1]])); };
   UI.setMode = function (mode, ctl) { // 'bat' | 'pitch' | 'gauge' | 'play' | 'none'。ctl: 'field' | 'run'
     const sv = S(), sh = (id, v) => $(id).classList.toggle('hide', !v);
-    sh('#btnSwing', mode === 'bat'); sh('#btnStrong', mode === 'bat'); sh('#chips', mode === 'pitch'); sh('#btnThrow', mode === 'pitch' || mode === 'gauge'); sh('#btnFF', mode === 'play' && !ctl); sh('#dia', mode === 'play' && ctl === 'field'); sh('#runCtl', mode === 'play' && ctl === 'run'); UI._dia = '';
+    sh('#btnSwing', mode === 'bat'); sh('#btnStrong', mode === 'bat'); sh('#btnBunt', mode === 'bat'); sh('#chips', mode === 'pitch'); sh('#btnThrow', mode === 'pitch' || mode === 'gauge'); sh('#btnFF', mode === 'play' && !ctl); sh('#dia', mode === 'play' && ctl === 'field'); sh('#runCtl', mode === 'play' && ctl === 'run'); UI._dia = '';
     sh('#keysBat', mode === 'bat' && !sv.tutorial.bat); sh('#keysPit', (mode === 'pitch' || mode === 'gauge') && !sv.tutorial.pitch);
     $('#btnThrow').textContent = mode === 'gauge' ? 'いま' : '投げる';
+    const bu = $('#btnBunt'); bu.classList.toggle('on', !!BB.G.bunt); bu.innerHTML = document.body.classList.contains('touch') ? 'バント' : '<kbd style="font-family:var(--led);font-weight:400;font-size:12px;border:1px solid currentColor;border-radius:3px;padding:0 5px">B</kbd>バント';
     const st = $('#btnStrong'); st.classList.toggle('on', !!BB.G.strong); if (!document.body.classList.contains('touch')) st.innerHTML = '<kbd style="font-family:var(--led);font-weight:400;font-size:12px;border:1px solid currentColor;border-radius:3px;padding:0 5px">Shift</kbd>強振'; else st.textContent = '強振';
     $('#btnFF').classList.toggle('on', BB.G.speed > 1);
   };

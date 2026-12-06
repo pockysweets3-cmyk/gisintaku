@@ -92,7 +92,7 @@
     play(res) {
       const ev = []; const b = this.batter, s = this.S(b), ps = this.S(this.pitcher);
       if (res.type === 'foul') return this.foul();
-      if (!(res.sacFly)) s.ab++;
+      if (!(res.sacFly || res.sacBunt)) s.ab++;
       if (res.type === 'hit' || res.type === 'hr') { if (res.hit > 0) { s.h++; ps.ph++; this.hits[this.half]++; } if (res.type === 'hr') s.hr++; }
       if (res.type !== 'error' && res.type !== 'dp') s.rbi += res.runs;
       const half = this.half;

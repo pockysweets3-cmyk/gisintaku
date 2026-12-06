@@ -11,11 +11,11 @@
   const hex = (v, d) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d;
   function cleanPlayer(p, i) {
     p = p || {}; const P = p.type === 'P'; const pitches = {};
-    if (p.pitches && typeof p.pitches === 'object') for (const k in C.PITCHES) if (k !== 'ST' && p.pitches[k]) pitches[k] = Math.round(num(p.pitches[k], 1, 5, 1));
+    if (p.pitches && typeof p.pitches === 'object') for (const k in C.PITCHES) if (k !== 'ST' && p.pitches[k] && Object.keys(pitches).length < BB.MAX_BREAK) pitches[k] = Math.round(num(p.pitches[k], 1, 5, 1));
     const lk = p.look || {};
     return { id: 'net' + i, name: str(p.name, 8, '選手'), type: P ? 'P' : 'F', pos: ['C', 'IF', 'OF', 'P'].includes(p.pos) ? p.pos : 'IF', hand: p.hand === 'L' ? 'L' : 'R', bats: p.bats === 'L' ? 'L' : 'R', arch: str(p.arch, 6, ''),
       meet: Math.round(num(p.meet, 1, 99, 30)), power: Math.round(num(p.power, 1, 99, 30)), speed: Math.round(num(p.speed, 1, 99, 30)), field: Math.round(num(p.field, 1, 99, 30)), arm: Math.round(num(p.arm, 1, 99, 30)),
-      velo: Math.round(num(p.velo, 100, 165, 125)), control: Math.round(num(p.control, 1, 99, 30)), stamina: Math.round(num(p.stamina, 1, 99, 30)), pitches, trait: C.TRAITS[p.trait] ? p.trait : null, pot: 0,
+      velo: Math.round(num(p.velo, 100, 165, 125)), control: Math.round(num(p.control, 1, 99, 30)), stamina: Math.round(num(p.stamina, 1, 99, 30)), pitches, best: p.best === 'ST' || pitches[p.best] ? p.best : undefined, trait: C.TRAITS[p.trait] ? p.trait : null, pot: 0,
       look: { skin: hex(lk.skin, '#f3c9a2'), build: num(lk.build, 0.9, 1.12, 1), tall: num(lk.tall, 0.92, 1.1, 1) }, fid: str(p.id, 40, 'x' + i) };
   }
   function cleanTeam(t) {
@@ -31,7 +31,7 @@
     return { type: p.type, name: C.PITCHES[p.type].name, kmh: Math.round(num(p.kmh, 60, 175, 120)), T: num(p.T, 0.4, 2.5, 0.8), rel: { x: num(p.rel && p.rel.x, -0.6, 0.6, -0.48), y: 1.72 }, cross, b: { x: num(p.b && p.b.x, -0.6, 0.6, 0), y: num(p.b && p.b.y, -0.8, 0.3, 0) }, hump: num(p.hump, 0, 0.5, 0),
       inZone: !!p.inZone, miss: !!p.miss, power: num(p.power, 0, 1, 1), breakMag: num(p.breakMag, 0, 1, 0), aim: xy(p.aim, 0.7, 1.6) };
   };
-  N.cleanCon = function (c) { if (!c) return null; const phi = num(c.phi, -120, 120, 0); return { kind: Math.abs(phi) > 45 ? 'foul' : 'inplay', ev: num(c.ev, 30, 200, 100), la: num(c.la, -38, 78, 10), phi, just: !!c.just, dt: num(c.dt, -1, 1, 0), n: num(c.n, 0, 2, 0.5), q: num(c.q, 0, 1, 0.5), strong: !!c.strong }; };
+  N.cleanCon = function (c) { if (!c) return null; const phi = num(c.phi, -120, 120, 0); return { bunt: !!c.bunt, kind: Math.abs(phi) > 45 ? 'foul' : 'inplay', ev: num(c.ev, c.bunt ? 15 : 30, c.bunt ? 60 : 200, 100), la: num(c.la, -38, 78, 10), phi, just: !!c.just, dt: num(c.dt, -1, 1, 0), n: num(c.n, 0, 2, 0.5), q: num(c.q, 0, 1, 0.5), strong: !!c.strong }; };
   N.take = function (k) { const a = N.q[k]; return a && a.length ? a.shift() : undefined; };
   N.send = function (o) { try { if (N.tp) N.tp.send(o); } catch (e) { } };
   function incoming(d) {

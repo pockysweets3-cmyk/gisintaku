@@ -245,12 +245,13 @@
         else if (fm.slot === 3) { tx += 0.2 * b + 0.55 * w * (1 - 0.5 * f); by -= 0.18 * w * (1 - f); arx = lerp(lerp(-1.2 * a, 0.9, b), 2.4, w); arz = -0.14 - 0.9 * w; tz = -0.25 * w; }
         break;
       }
-      case 'stance': ty = -0.55 + Math.sin(c.ph * 1.6) * 0.03; alx = -1.0; arx = -1.0; alz = -0.35; arz = -0.25; lz = 0.16; rz = -0.16; tx = 0.1; by = -0.03;
-        if (fm.stance === 1) { tx = 0.3; lz = 0.42; rz = -0.42; lx = -0.35; rx = -0.35; by = -0.075; } else if (fm.stance === 2) { tx = 0.02; lz = 0.08; rz = -0.08; by = 0; alx = -1.25; arx = -1.25; } else if (fm.stance === 3) { ty = -0.28 + Math.sin(c.ph * 1.6) * 0.05; lz = 0.3; rz = -0.1; by = -0.035; }
+      case 'stance': ty = -0.55 + Math.sin(c.ph * 1.6) * 0.03; alx = -1.45; arx = -1.45; alz = -0.35; arz = -0.25; lz = 0.16; rz = -0.16; tx = 0.1; by = -0.03;
+        if (fm.stance === 1) { tx = 0.3; lz = 0.42; rz = -0.42; lx = -0.35; rx = -0.35; by = -0.075; } else if (fm.stance === 2) { tx = 0.02; lz = 0.08; rz = -0.08; by = 0; alx = -1.75; arx = -1.75; } else if (fm.stance === 3) { ty = -0.28 + Math.sin(c.ph * 1.6) * 0.05; lz = 0.3; rz = -0.1; by = -0.035; }
         break;
       case 'swing': {
         const u = clamp(c.t / 0.34, 0, 1); const k = u < 0.27 ? 0.52 * (u / 0.27) * (u / 0.27) : 0.52 + 0.48 * ease((u - 0.27) / 0.73) * 1;
-        ty = lerp(-1.05, 2.0, k); alx = -1.3; arx = -1.3; alz = -0.3; arz = -0.2; tx = 0.14; lz = 0.22; rz = -0.22; lx = -0.2 * k; by = -0.05; break;
+        ty = lerp(-1.05, 2.0, k); alz = -0.3; arz = -0.2; tx = 0.14; lz = 0.22; rz = -0.22; lx = -0.2 * k; by = -0.05;
+        { const kk = ease(seg(u, 0, 0.3)), a0 = fm.stance === 2 ? 1.75 : 1.45, a1 = Math.acos(clamp((0.38 - c.batY) / 0.35, -1, 1)); alx = arx = -lerp(a0, a1, kk); } break;
       }
       case 'scoop': { const k = ease(clamp(c.t / 0.2, 0, 1)); tx = 1.0 * k; lx = -0.9 * k; rx = -0.9 * k; lz = 0.3 * k; rz = -0.3 * k; by = -0.21 * k; alx = -0.75 * k; arx = -0.75 * k; break; }
       case 'jump': { const u = clamp(c.t / 0.5, 0, 1), j = Math.sin(u * Math.PI); by = j * 0.62; alx = -3.05; arx = -0.5; alz = 0.08; lx = -0.5 * j; rx = 0.25 * j; tx = -0.08; break; }
@@ -258,18 +259,22 @@
       case 'pump': { const u = clamp(c.t / 0.7, 0, 1), k = ease(seg(u, 0, 0.25)), d = ease(seg(u, 0.3, 0.55)); arx = -2.7 * k + 1.35 * d; arz = -0.3; alx = -0.5 * k; ty = 0.5 * k - 0.9 * d; tx = 0.25 * d; by = Math.sin(seg(u, 0, 0.4) * Math.PI) * 0.1; lx = -0.5 * d; break; }
       case 'slump': { const k = ease(clamp(c.t / 0.5, 0, 1)); tx = 0.5 * k; hx = 0.45 * k; alx = 0.12; arx = 0.12; by = -0.02 * k; break; }
       case 'hrjog': { const s = Math.sin(c.ph); lx = s * 0.6; rx = -s * 0.6; alx = -s * 0.5 - 0.2; arx = -2.85 + Math.sin(c.t * 6) * 0.12; arz = -0.25; tx = 0.08; by = Math.abs(Math.cos(c.ph)) * 0.04; break; }
+      case 'bunt': { const k = ease(clamp(c.t / 0.16, 0, 1)); ty = lerp(-0.55, 0.75, k); tx = 0.22 * k; lz = 0.24; rz = -0.24; lx = -0.3 * k; rx = -0.3 * k; by = -0.06 * k; alz = -0.25; arz = 0.25; alx = arx = -lerp(1.45, Math.acos(clamp((0.38 - c.batY) / 0.35, -1, 1)), k); break; }
       case 'walk': { const s = Math.sin(c.ph * 0.9); lx = s * 0.5; rx = -s * 0.5; alx = -s * 0.4; arx = s * 0.4; break; }
     }
     const sgn = (c.mode === 'pitch' || c.mode === 'throw' || c.mode === 'pump' || c.mode === 'jump') && mir ? -1 : 1;
     if (sgn < 0) { let t = lx; lx = rx; rx = t; t = alx; alx = arx; arx = t; ty = -ty; tz = -tz; t = alz; alz = -arz; arz = -t; }
-    if (c.mode === 'stance' || c.mode === 'swing') { if (c.batL) ty = -ty; }
+    if (c.mode === 'stance' || c.mode === 'swing' || c.mode === 'bunt') { if (c.batL) ty = -ty; }
     L.x = lx; Rr.x = rx; L.z = lz; Rr.z = rz; AL.x = alx; AR.x = arx; AL.z = alz; AR.z = arz; To.x = tx; To.y = ty; To.z = tz; c.head.rotation.x = hx;
     B.position.y = by; B.position.z = bz; B.rotation.x = brx;
     // バット
     if (c.batPivot.visible) {
       const P = c.batPivot, bl = c.batL ? -1 : 1;
-      if (c.mode === 'swing') { const u = clamp(c.t / 0.34, 0, 1), k = ease(seg(u, 0, 0.3)); const tl = [0.75, 0.95, 0.36, 0.6][fm.stance]; P.rotation.set(lerp(-0.25, Math.PI / 2, k), 0, lerp(tl * bl, 0, k)); P.position.set(lerp(-0.1 * bl, 0, k), lerp(0.4, c.batY, k), 0.2); }
-      else if (c.mode === 'stance') { P.rotation.set(-0.25, 0, [0.75, 0.95, 0.36, 0.6][fm.stance] * bl + Math.sin(c.ph * 1.6) * 0.05 * fm.wag); P.position.set(-0.1 * bl, 0.4, 0.2); }
+      // 握りは両手の位置に置く(腕の角度から求める)。高めや低めを振ってもバットが手から離れない
+      const ha = -(AL.x + AR.x) / 2, hy = 0.38 - 0.35 * Math.cos(ha), hz = 0.35 * Math.sin(ha) - 0.03;
+      if (c.mode === 'swing') { const u = clamp(c.t / 0.34, 0, 1), k = ease(seg(u, 0, 0.3)); const tl = [0.75, 0.95, 0.36, 0.6][fm.stance]; P.rotation.set(lerp(-0.25, Math.PI / 2, k), 0, lerp(tl * bl, 0, k)); P.position.set(lerp(-0.1 * bl, 0, k), hy, hz); }
+      else if (c.mode === 'stance') { P.rotation.set(-0.25, 0, [0.75, 0.95, 0.36, 0.6][fm.stance] * bl + Math.sin(c.ph * 1.6) * 0.05 * fm.wag); P.position.set(-0.1 * bl, hy, hz); }
+      else if (c.mode === 'bunt') { const k = ease(clamp(c.t / 0.16, 0, 1)); P.rotation.set(lerp(-0.25, 0.12, k), 0, lerp(0.75 * bl, 1.5 * bl, k)); P.position.set(lerp(-0.1 * bl, 0.3 * bl, k), hy, hz); }
       else { P.rotation.set(1.9, 0, 0.3); P.position.set(0.2, 0.1, 0.1); }
     }
     const mr2 = c.x * c.x + (c.z - C.MOUND_Z) * (c.z - C.MOUND_Z), gy = mr2 < 7.84 ? 0.25 * Math.sqrt(1 - mr2 / 7.84) : 0; // マウンドの高さ
@@ -395,7 +400,7 @@
       if (zs.marker) { const p = R.project(zs.marker.x, zs.marker.y, zc); const rad = (0.045 + Math.max(0, 1 - zs.marker.k) * 0.12) * ppm; g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,' + (0.25 + zs.marker.k * 0.6) + ')'; g.beginPath(); g.arc(p.x, p.y, rad, 0, 7); g.stroke(); }
       if (zs.cursor) {
         const cu = zs.cursor, p = R.project(cu.x, cu.y, zc); const rx = cu.rx * ppm, ry = cu.ry * ppm; const col = cu.strong ? '#ff6a3d' : '#ffb627';
-        g.fillStyle = cu.strong ? 'rgba(255,106,61,0.16)' : 'rgba(255,182,39,0.14)'; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.ellipse(p.x, p.y, rx, ry, 0, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = cu.strong ? 'rgba(255,106,61,0.16)' : 'rgba(255,182,39,0.14)'; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); if (cu.bunt) { const w = rx * 1.3, h2 = Math.max(5, ry * 0.3); g.moveTo(p.x - w, p.y - h2); g.lineTo(p.x + w, p.y - h2); g.arc(p.x + w, p.y, h2, -1.5708, 1.5708); g.lineTo(p.x - w, p.y + h2); g.arc(p.x - w, p.y, h2, 1.5708, 4.7124); } else g.ellipse(p.x, p.y, rx, ry, 0, 0, 7); g.fill(); g.stroke();
         g.fillStyle = col; g.beginPath(); g.ellipse(p.x, p.y, rx * 0.22, ry * 0.22, 0, 0, 7); g.fill();
       }
     } }

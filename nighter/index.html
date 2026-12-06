@@ -88,6 +88,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #btnSwing,#btnThrow{right:16px;bottom:84px;width:108px;height:108px;font-size:24px}
 #btnStrong{left:16px;bottom:84px;width:78px;height:78px;font-size:15px;background:rgba(10,16,34,.9);color:var(--ink);border:3px solid var(--line)}
 #btnStrong.on{background:#ff6a3d;border-color:#ff6a3d;color:var(--night)}
+#btnBunt{left:16px;bottom:176px;width:78px;height:78px;font-size:15px;background:rgba(10,16,34,.9);color:var(--ink);border:3px solid var(--line)}
+#btnBunt.on{background:var(--blue);border-color:var(--blue);color:var(--night)}
+body:not(.touch) #btnBunt{width:auto;height:44px;border-radius:4px;padding:0 12px;bottom:74px;left:132px;font-family:var(--body);gap:8px;display:flex}
+.best{color:var(--amber);font-weight:900;margin:0 3px}
 #btnFF{right:16px;bottom:84px;width:64px;height:64px;font-size:18px;background:rgba(10,16,34,.9);color:var(--ink);border:2px solid var(--line)}
 #btnFF.on{background:var(--amber);color:var(--night)}
 #btnPause{position:absolute;right:10px;top:10px;width:44px;height:44px;font-family:var(--led);font-size:18px;background:rgba(10,16,34,.9);border:2px solid var(--line);border-radius:4px}
@@ -95,7 +99,7 @@ body:not(.touch) #btnSwing,body:not(.touch) #btnThrow{display:none}
 body:not(.touch) #btnStrong{width:auto;height:44px;border-radius:4px;padding:0 12px;bottom:74px;font-family:var(--body);gap:8px;display:flex}
 body.touch .keys{display:none}
 body.touch #chips{bottom:204px}
-@media (max-width:640px){.keys{display:none}#sb{transform:scale(.8);transform-origin:left top}.pcard{bottom:auto;min-width:0;max-width:none;padding:4px 8px}#cardB{top:10px;left:174px;right:62px}#cardP{top:62px;left:174px;right:10px}#btnSwing,#btnThrow,#btnStrong,#btnFF{bottom:24px}body.touch #chips{bottom:146px}.pcard .who{font-size:14px}.pcard .sub{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}.pcard .tr{display:none}#read{top:24%}}
+@media (max-width:640px){.keys{display:none}#sb{transform:scale(.8);transform-origin:left top}.pcard{bottom:auto;min-width:0;max-width:none;padding:4px 8px}#cardB{top:10px;left:174px;right:62px}#cardP{top:62px;left:174px;right:10px}#btnSwing,#btnThrow,#btnStrong,#btnFF{bottom:24px}#btnBunt{bottom:112px}body.touch #chips{bottom:146px}.pcard .who{font-size:14px}.pcard .sub{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}.pcard .tr{display:none}#read{top:24%}}
 #dia{position:absolute;left:50%;bottom:66px;width:176px;height:176px;transform:translateX(-50%);pointer-events:none}
 .db{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(10,16,34,.9);border:3px solid var(--line);color:var(--ink);font-family:var(--disp);font-weight:900;font-size:20px;display:grid;place-items:center;transition:transform .1s}
 .db:active{transform:scale(.93)}
@@ -106,9 +110,9 @@ body.touch #chips{bottom:204px}
 #dia.need .db.hot{background:var(--red);border-color:var(--red);color:var(--ink)}
 #runCtl{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);display:flex;gap:14px}
 .rc{position:relative;min-width:112px;height:64px;border-radius:4px;background:rgba(10,16,34,.9);border:3px solid var(--line);color:var(--ink);font-family:var(--disp);font-weight:900;letter-spacing:.06em;font-size:20px;transition:transform .1s}
-.rc:active{transform:scale(.95)}.rc.go{background:var(--amber);border-color:var(--amber);color:var(--night)}
+.rc:active{transform:scale(.95)}.rc.on{background:var(--amber);border-color:var(--amber);color:var(--night);box-shadow:0 0 0 3px rgba(255,182,39,.35),0 0 22px rgba(255,182,39,.75)}
 body.touch .db kbd,body.touch .rc kbd{display:none}
-@media (max-height:480px) and (orientation:landscape){#sb{transform:scale(.7);transform-origin:left top}body.touch #chips{bottom:68px;width:60vw}#btnSwing,#btnThrow{width:88px;height:88px;bottom:76px}#btnStrong{width:64px;height:64px;bottom:76px}}
+@media (max-height:480px) and (orientation:landscape){#sb{transform:scale(.7);transform-origin:left top}body.touch #chips{bottom:68px;width:60vw}#btnSwing,#btnThrow{width:88px;height:88px;bottom:76px}#btnStrong{width:64px;height:64px;bottom:76px}#btnBunt{width:64px;height:64px;bottom:76px;left:92px}}
 /* ---- 中央の大きな文字 ---- */
 #banner{position:absolute;left:0;right:0;top:30%;text-align:center;white-space:pre-line;pointer-events:none;font-family:var(--disp);font-weight:900;letter-spacing:.04em;font-size:clamp(30px,7vw,72px);line-height:1.15;color:var(--ink);-webkit-text-stroke:.14em var(--night);paint-order:stroke fill;opacity:0}
 #banner.on{animation:ban var(--d,1.1s) cubic-bezier(.23,1,.32,1) both}
@@ -130,11 +134,12 @@ body.touch .db kbd,body.touch .rc kbd{display:none}
   <div id="keysPit" class="keys hide"><span><kbd>マウス</kbd>コース</span><span><kbd>クリック</kbd>投げる → 輪が重なる瞬間にもう一度</span></div>
   <div id="chips" class="hide"></div>
   <button id="btnStrong" class="rbtn hide" data-act="strong">強振</button>
+  <button id="btnBunt" class="rbtn hide" data-act="bunt">バント</button>
   <button id="btnSwing" class="rbtn hide" data-down="swing">振る</button>
   <button id="btnThrow" class="rbtn hide" data-down="throw">投げる</button>
   <button id="btnFF" class="rbtn hide" data-act="ff" aria-label="早送り">▶▶</button>
   <div id="dia" class="hide"><button class="db b2" data-down="t2"><kbd>W</kbd>二</button><button class="db b3" data-down="t3"><kbd>A</kbd>三</button><button class="db b1" data-down="t1"><kbd>D</kbd>一</button><button class="db b0" data-down="t0"><kbd>S</kbd>本</button></div>
-  <div id="runCtl" class="hide"><button class="rc" data-down="stop"><kbd>S</kbd>止まる</button><button class="rc go" data-down="go"><kbd>W</kbd>走る</button></div>
+  <div id="runCtl" class="hide"><button class="rc" data-down="stop"><kbd>S</kbd>止まる</button><button class="rc" data-down="go"><kbd>W</kbd>走る</button></div>
   <button id="btnPause" data-act="pause" aria-label="一時停止">II</button>
 </div>
 <div id="banner"></div>
@@ -356,9 +361,10 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     sd = sd == null ? 7 : sd; const a = pick(P_ARCH);
     const p = { id: newId(), name: pick(SURNAMES), type: 'P', pos: 'P', hand: rnd() < 0.7 ? 'R' : 'L', bats: 'R', arch: a.name, meet: st(18, 5), power: st(18, 5), speed: st(35, 8), field: st(45, 8), arm: st(60, 6), velo: clamp(Math.round(127 + (m - 40) * 0.44 + a.v + gauss() * 2.5), 118, 163), control: st(m, sd, a.c), stamina: st(m, sd, a.s), pitches: {}, trait: null, pot: ri(14, 60), look: look() };
     p.bats = p.hand;
-    let n = 1 + (m > 46 ? 1 : 0) + (m > 62 ? 1 : 0) + (m > 78 ? 1 : 0) + a.n; if (rnd() < 0.3) n++;
+    let n = 1 + (m > 46 ? 1 : 0) + (m > 62 ? 1 : 0) + (m > 78 ? 1 : 0) + a.n; if (rnd() < 0.3) n++; n = clamp(n, 1, BB.MAX_BREAK);
     const keys = ['SL', 'CT', 'CV', 'FK', 'CH', 'SN', 'SH'];
     for (let i = 0; i < n && keys.length; i++) { const k = keys.splice(Math.floor(rnd() * keys.length), 1)[0]; p.pitches[k] = clamp(Math.round(1 + (m - 30) / 17 + gauss() * 0.8), 1, 5); }
+    const top = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x])[0]; p.best = rnd() < 0.25 || !top ? 'ST' : top; if (p.best !== 'ST') p.pitches[p.best] = Math.max(2, p.pitches[p.best]);
     if (rnd() < 0.36) p.trait = pick(['pinch', 'kkk', 'heavy', 'late']);
     return p;
   };
@@ -426,6 +432,8 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     return s;
   };
   BB.migrate = function (s) {
+    const fix = p => { if (!p || p.type !== 'P' || !p.pitches) return; const ks = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x]); ks.slice(BB.MAX_BREAK).forEach(k => { p.pot = (p.pot || 0) + 1 + p.pitches[k]; delete p.pitches[k]; }); if (p.best !== 'ST' && !p.pitches[p.best]) p.best = BB.bestOf(p); };
+    (s.roster || []).forEach(fix); if (s.market) { (s.market.scouts || []).forEach(x => fix(x.p || x)); (s.market.trades || []).forEach(x => fix(x.p || x)); }
     if (!s.colors) s.colors = BB.TEAM_COLORS[0]; if (s.created == null) s.created = true; if (s.played == null) s.played = (s.wins || 0) + (s.losses || 0);
     if (s.nextMarket == null) s.nextMarket = s.played + 1; if (s.market === undefined) s.market = null; delete s.pending; if (!s.tutorial) s.tutorial = { bat: false, pitch: false }; return s;
   };
@@ -485,6 +493,11 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     if (key === 'velo') { const v = p.velo; return Math.round(18 + Math.pow(Math.max(0, v - 120), 1.55) * 0.9); }
     const v = p[key]; return Math.round(5 + Math.pow(v / 10, 2) * 1.25);
   };
+  // 球種: ストレートと変化球3つまで(合わせて4つ)。覚えられる変化球と得意な球は投手ごとに違う
+  BB.MAX_BREAK = 3;
+  const hashId = p => { const s = String(p.fid || p.id || p.name || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  BB.bestOf = function (p) { if (p.best === 'ST' || (p.best && p.pitches[p.best])) return p.best; const ks = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x]); return !ks.length || hashId(p) % 4 === 0 ? 'ST' : ks[0]; };
+  BB.pitchPool = function (p) { const own = Object.keys(p.pitches), rest = ['SL', 'CT', 'CV', 'FK', 'CH', 'SN', 'SH'].filter(k => !p.pitches[k]); let h = hashId(p) || 1; const out = own.slice(); while (out.length < 5 && rest.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; out.push(rest.splice((h >>> 8) % rest.length, 1)[0]); } return out; };
   BB.pitchCost = function (p, k) { const lv = p.pitches[k] || 0; return lv === 0 ? 120 + Object.keys(p.pitches).length * 90 : 50 + lv * 55; };
   BB.releaseValue = p => Math.round(10 + Math.pow(BB.overall(p) / 10, 2) * 2);
 })();
@@ -502,15 +515,16 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const maxV = pitcher.velo * (1 - 0.07 * tired) + (o.veloBonus || 0);
     const pw = clamp(power, 0, 1);
     let kmh = maxV * P.sp * (0.80 + 0.20 * pw);
-    const lv = type === 'ST' ? 3 : (pitcher.pitches[type] || 1);
-    let amt = (0.45 + 0.11 * lv) * (o.breakMul || 1);
-    let sigma = (0.20 - pitcher.control * 0.0015) * (1 + 0.6 * tired) * (o.ctrlMul || 1);
+    const lv = type === 'ST' ? 3 : (pitcher.pitches[type] || 1), best = BB.bestOf(pitcher) === type;
+    if (best && type === 'ST') kmh += 2.5;
+    let amt = (0.45 + 0.11 * lv) * (o.breakMul || 1) * (best ? 1.18 : 1);
+    let sigma = (0.20 - pitcher.control * 0.0015) * (1 + 0.6 * tired) * (o.ctrlMul || 1) * (best ? 0.85 : 1);
     if (pw > 0.93) sigma *= 0.8;
     let ax = aim.x, ay = aim.y, miss = false;
     if (o.over) { miss = true; ax = lerp(ax, 0, 0.65); ay = lerp(ay, 0.82, 0.65); amt *= 0.55; sigma *= 1.5; kmh *= 0.97; }
     const cross = { x: clamp(ax + gauss() * sigma, -0.95, 0.95), y: clamp(ay + gauss() * sigma * 0.9, -0.05, 1.9) };
     let bx = P.bx * h * amt, by = P.by * amt;
-    if (type === 'ST') { bx = 0; by = 0.04 + clamp((kmh - 128) / 30, 0, 1) * 0.09; }
+    if (type === 'ST') { bx = 0; by = 0.04 + clamp((kmh - 128) / 30, 0, 1) * 0.09 + (best ? 0.03 : 0); }
     const T = (C.REL_Z - C.PLATE_Z) / (kmh / 3.6) * C.TIME_SCALE;
     const Z = C.ZONE, m = 0.04;
     const inZone = cross.x >= Z.x0 - m && cross.x <= Z.x1 + m && cross.y >= Z.y0 - m && cross.y <= Z.y1 + m;
@@ -523,6 +537,19 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
 
   // ---- 打撃 ----
   BB.cursorRadius = function (batter, strong, mul) { const rx = (0.094 + batter.meet * 0.0009) * (strong ? 0.6 : 1) * (mul || 1); return { rx, ry: rx * 0.64 }; };
+  // バント: 振らずにバットを出して当てる。タイミングは要らず、当てる位置で転がり方が決まる
+  BB.buntResult = function (batter, pitch, at, o) {
+    o = o || {}; const r = BB.cursorRadius(batter, false, o.meetMul), rx = r.rx * 1.3, ry = r.ry * 1.15;
+    const dx = at.x - pitch.cross.x, dy = at.y - pitch.cross.y, n = Math.hypot(dx / rx, dy / ry);
+    if (n > 1.15) return { kind: 'miss', dt: 0, n, bunt: true };
+    const q = clamp(1 - n, 0, 1), under = -dy / ry; // under>0: バットが球の下に入った
+    let la = under > 0.55 ? rr(32, 62) : -16 + under * 20 + gauss() * 4, phi = dx / rx * -30 + gauss() * (9 + 9 * (1 - q)) + (o.aim || 0);
+    if (n > 0.8 && rnd() < 0.6) phi = (rnd() < 0.5 ? -1 : 1) * rr(50, 80);
+    const ev = clamp(24 + (1 - q) * 20 + (pitch.kmh - 130) * 0.06 + gauss() * 2.5, 18, 56);
+    return { kind: Math.abs(phi) > 45 ? 'foul' : 'inplay', ev, la: clamp(la, -38, 70), phi, just: false, dt: 0, n, q: 0.25, strong: false, bunt: true };
+  };
+  // CPU がバントを選ぶ場面: 無死で走者が一塁か二塁にいて、打力の低い打者
+  BB.cpuBunts = function (batter, ctx) { const b = ctx.bases || []; if (ctx.outs !== 0 || ctx.strikes >= 2 || !(b[0] || b[1]) || b[2]) return false; const w = (batter.meet + batter.power) / 2; return rnd() < clamp((46 - w) / 40, 0, 0.5); };
   BB.swingResult = function (batter, pitch, sw, o) {
     o = o || {};
     const dt = (sw.t + C.SWING_LEAD) - pitch.T, adt = Math.abs(dt);
@@ -645,13 +672,13 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       let tr = this.caught ? 0.95 - it.f.field * 0.0035 : 0.75 - it.f.field * 0.0035 + (isOF(it.f.slot) ? 0.2 : 0);
       if (!this.caught && !isOF(it.f.slot) && rnd() < 0.05 - it.f.field * 0.00045) { this.fumble = true; tr += 1.3; }
       if (dropped && this.miss.slot === it.f.slot) tr += 0.2;
-      const tReady = this.tReady = it.t + tr;
+      const tReady = this.tReady = it.t + tr + (con.bunt ? 0.45 : 0); // バントは前に出て拾うぶん、投げるまでが遅い
       // 走者
       const half = !grounder && outs0 < 2 && !this.caught;
       for (let b = 3; b >= 1; b--) {
         const pl = occ[b - 1]; if (!pl) continue; const spd = sp(pl);
         const forced = !this.caught && (b === 1 || (b === 2 && !!occ[0]) || (b === 3 && !!occ[0] && !!occ[1]));
-        this.runners.push({ pl, from: b, pos: 2.5, lead: 2.5, adv: forced ? 1 : 0, min: forced ? 1 : 0, spd, t0: 0.42, state: this.caught ? 'hold' : 'run', forced, cap: half ? 0.42 * C.BASE : null, te: half ? Math.max(0.42, tGo - (0.42 * C.BASE - 2.5) / spd) : 0.42 });
+        this.runners.push({ pl, from: b, pos: 2.5, lead: 2.5, adv: forced ? 1 : 0, min: forced ? 1 : 0, spd, t0: con.bunt ? 0.1 : 0.42, state: this.caught ? 'hold' : 'run', forced, cap: half ? 0.42 * C.BASE : null, te: half ? Math.max(0.42, tGo - (0.42 * C.BASE - 2.5) / spd) : (con.bunt ? 0.1 : 0.42) });
       }
       const B = this.batter = { pl: ctx.batter, from: 0, pos: 0, lead: 0, adv: 1, min: 1, spd: sp(ctx.batter), t0: (ctx.batter.bats === 'L' ? 0.2 : 0.28) + 0.3, state: 'run', forced: !this.caught, isBatter: true }; B.te = B.t0; this.runners.push(B);
       // 走者の既定の判断(自分の走者はあとから「走る」「止まる」で変えられる)
@@ -797,6 +824,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
         res.desc = n >= 4 ? 'ランニングホームラン' : inf ? '内野安打' : n <= 1 ? areaName(fl).replace('線', '') + '前ヒット' : areaName(fl) + (n === 2 ? 'へのツーベース' : 'へのスリーベース');
         if (nOut > 0) res.desc += ' 走者アウト';
       }
+      if (this.con.bunt && res.type === 'groundout' && res.batterOut && res.outs === 1 && res.bases.some((p, i) => p && this.ctx.bases[i] !== p)) { res.sacBunt = true; res.desc = '送りバント成功'; }
       return res;
     }
   }
@@ -832,7 +860,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
   // ---- CPU 投手 ----
   BB.cpuPitch = function (pitcher, ctx) {
     const keys = Object.keys(pitcher.pitches); const w = [{ k: 'ST', w: 4.2 + (ctx.balls - ctx.strikes) * 0.9 }];
-    keys.forEach(k => w.push({ k, w: 0.8 + pitcher.pitches[k] * 0.45 + (ctx.strikes === 2 ? 0.8 : 0) }));
+    keys.forEach(k => w.push({ k, w: 0.8 + pitcher.pitches[k] * 0.45 + (ctx.strikes === 2 ? 0.8 : 0) })); const bk = BB.bestOf(pitcher); w.forEach(e => { if (e.k === bk) e.w += 0.9; });
     let tot = w.reduce((a, b) => a + Math.max(0.2, b.w), 0), x = rnd() * tot, type = 'ST';
     for (const e of w) { x -= Math.max(0.2, e.w); if (x <= 0) { type = e.k; break; } }
     const Z = C.ZONE, P = C.PITCHES[type], h = hs(pitcher);
@@ -946,7 +974,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     play(res) {
       const ev = []; const b = this.batter, s = this.S(b), ps = this.S(this.pitcher);
       if (res.type === 'foul') return this.foul();
-      if (!(res.sacFly)) s.ab++;
+      if (!(res.sacFly || res.sacBunt)) s.ab++;
       if (res.type === 'hit' || res.type === 'hr') { if (res.hit > 0) { s.h++; ps.ph++; this.hits[this.half]++; } if (res.type === 'hr') s.hr++; }
       if (res.type !== 'error' && res.type !== 'dp') s.rbi += res.runs;
       const half = this.half;
@@ -1285,12 +1313,13 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
         else if (fm.slot === 3) { tx += 0.2 * b + 0.55 * w * (1 - 0.5 * f); by -= 0.18 * w * (1 - f); arx = lerp(lerp(-1.2 * a, 0.9, b), 2.4, w); arz = -0.14 - 0.9 * w; tz = -0.25 * w; }
         break;
       }
-      case 'stance': ty = -0.55 + Math.sin(c.ph * 1.6) * 0.03; alx = -1.0; arx = -1.0; alz = -0.35; arz = -0.25; lz = 0.16; rz = -0.16; tx = 0.1; by = -0.03;
-        if (fm.stance === 1) { tx = 0.3; lz = 0.42; rz = -0.42; lx = -0.35; rx = -0.35; by = -0.075; } else if (fm.stance === 2) { tx = 0.02; lz = 0.08; rz = -0.08; by = 0; alx = -1.25; arx = -1.25; } else if (fm.stance === 3) { ty = -0.28 + Math.sin(c.ph * 1.6) * 0.05; lz = 0.3; rz = -0.1; by = -0.035; }
+      case 'stance': ty = -0.55 + Math.sin(c.ph * 1.6) * 0.03; alx = -1.45; arx = -1.45; alz = -0.35; arz = -0.25; lz = 0.16; rz = -0.16; tx = 0.1; by = -0.03;
+        if (fm.stance === 1) { tx = 0.3; lz = 0.42; rz = -0.42; lx = -0.35; rx = -0.35; by = -0.075; } else if (fm.stance === 2) { tx = 0.02; lz = 0.08; rz = -0.08; by = 0; alx = -1.75; arx = -1.75; } else if (fm.stance === 3) { ty = -0.28 + Math.sin(c.ph * 1.6) * 0.05; lz = 0.3; rz = -0.1; by = -0.035; }
         break;
       case 'swing': {
         const u = clamp(c.t / 0.34, 0, 1); const k = u < 0.27 ? 0.52 * (u / 0.27) * (u / 0.27) : 0.52 + 0.48 * ease((u - 0.27) / 0.73) * 1;
-        ty = lerp(-1.05, 2.0, k); alx = -1.3; arx = -1.3; alz = -0.3; arz = -0.2; tx = 0.14; lz = 0.22; rz = -0.22; lx = -0.2 * k; by = -0.05; break;
+        ty = lerp(-1.05, 2.0, k); alz = -0.3; arz = -0.2; tx = 0.14; lz = 0.22; rz = -0.22; lx = -0.2 * k; by = -0.05;
+        { const kk = ease(seg(u, 0, 0.3)), a0 = fm.stance === 2 ? 1.75 : 1.45, a1 = Math.acos(clamp((0.38 - c.batY) / 0.35, -1, 1)); alx = arx = -lerp(a0, a1, kk); } break;
       }
       case 'scoop': { const k = ease(clamp(c.t / 0.2, 0, 1)); tx = 1.0 * k; lx = -0.9 * k; rx = -0.9 * k; lz = 0.3 * k; rz = -0.3 * k; by = -0.21 * k; alx = -0.75 * k; arx = -0.75 * k; break; }
       case 'jump': { const u = clamp(c.t / 0.5, 0, 1), j = Math.sin(u * Math.PI); by = j * 0.62; alx = -3.05; arx = -0.5; alz = 0.08; lx = -0.5 * j; rx = 0.25 * j; tx = -0.08; break; }
@@ -1298,18 +1327,22 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       case 'pump': { const u = clamp(c.t / 0.7, 0, 1), k = ease(seg(u, 0, 0.25)), d = ease(seg(u, 0.3, 0.55)); arx = -2.7 * k + 1.35 * d; arz = -0.3; alx = -0.5 * k; ty = 0.5 * k - 0.9 * d; tx = 0.25 * d; by = Math.sin(seg(u, 0, 0.4) * Math.PI) * 0.1; lx = -0.5 * d; break; }
       case 'slump': { const k = ease(clamp(c.t / 0.5, 0, 1)); tx = 0.5 * k; hx = 0.45 * k; alx = 0.12; arx = 0.12; by = -0.02 * k; break; }
       case 'hrjog': { const s = Math.sin(c.ph); lx = s * 0.6; rx = -s * 0.6; alx = -s * 0.5 - 0.2; arx = -2.85 + Math.sin(c.t * 6) * 0.12; arz = -0.25; tx = 0.08; by = Math.abs(Math.cos(c.ph)) * 0.04; break; }
+      case 'bunt': { const k = ease(clamp(c.t / 0.16, 0, 1)); ty = lerp(-0.55, 0.75, k); tx = 0.22 * k; lz = 0.24; rz = -0.24; lx = -0.3 * k; rx = -0.3 * k; by = -0.06 * k; alz = -0.25; arz = 0.25; alx = arx = -lerp(1.45, Math.acos(clamp((0.38 - c.batY) / 0.35, -1, 1)), k); break; }
       case 'walk': { const s = Math.sin(c.ph * 0.9); lx = s * 0.5; rx = -s * 0.5; alx = -s * 0.4; arx = s * 0.4; break; }
     }
     const sgn = (c.mode === 'pitch' || c.mode === 'throw' || c.mode === 'pump' || c.mode === 'jump') && mir ? -1 : 1;
     if (sgn < 0) { let t = lx; lx = rx; rx = t; t = alx; alx = arx; arx = t; ty = -ty; tz = -tz; t = alz; alz = -arz; arz = -t; }
-    if (c.mode === 'stance' || c.mode === 'swing') { if (c.batL) ty = -ty; }
+    if (c.mode === 'stance' || c.mode === 'swing' || c.mode === 'bunt') { if (c.batL) ty = -ty; }
     L.x = lx; Rr.x = rx; L.z = lz; Rr.z = rz; AL.x = alx; AR.x = arx; AL.z = alz; AR.z = arz; To.x = tx; To.y = ty; To.z = tz; c.head.rotation.x = hx;
     B.position.y = by; B.position.z = bz; B.rotation.x = brx;
     // バット
     if (c.batPivot.visible) {
       const P = c.batPivot, bl = c.batL ? -1 : 1;
-      if (c.mode === 'swing') { const u = clamp(c.t / 0.34, 0, 1), k = ease(seg(u, 0, 0.3)); const tl = [0.75, 0.95, 0.36, 0.6][fm.stance]; P.rotation.set(lerp(-0.25, Math.PI / 2, k), 0, lerp(tl * bl, 0, k)); P.position.set(lerp(-0.1 * bl, 0, k), lerp(0.4, c.batY, k), 0.2); }
-      else if (c.mode === 'stance') { P.rotation.set(-0.25, 0, [0.75, 0.95, 0.36, 0.6][fm.stance] * bl + Math.sin(c.ph * 1.6) * 0.05 * fm.wag); P.position.set(-0.1 * bl, 0.4, 0.2); }
+      // 握りは両手の位置に置く(腕の角度から求める)。高めや低めを振ってもバットが手から離れない
+      const ha = -(AL.x + AR.x) / 2, hy = 0.38 - 0.35 * Math.cos(ha), hz = 0.35 * Math.sin(ha) - 0.03;
+      if (c.mode === 'swing') { const u = clamp(c.t / 0.34, 0, 1), k = ease(seg(u, 0, 0.3)); const tl = [0.75, 0.95, 0.36, 0.6][fm.stance]; P.rotation.set(lerp(-0.25, Math.PI / 2, k), 0, lerp(tl * bl, 0, k)); P.position.set(lerp(-0.1 * bl, 0, k), hy, hz); }
+      else if (c.mode === 'stance') { P.rotation.set(-0.25, 0, [0.75, 0.95, 0.36, 0.6][fm.stance] * bl + Math.sin(c.ph * 1.6) * 0.05 * fm.wag); P.position.set(-0.1 * bl, hy, hz); }
+      else if (c.mode === 'bunt') { const k = ease(clamp(c.t / 0.16, 0, 1)); P.rotation.set(lerp(-0.25, 0.12, k), 0, lerp(0.75 * bl, 1.5 * bl, k)); P.position.set(lerp(-0.1 * bl, 0.3 * bl, k), hy, hz); }
       else { P.rotation.set(1.9, 0, 0.3); P.position.set(0.2, 0.1, 0.1); }
     }
     const mr2 = c.x * c.x + (c.z - C.MOUND_Z) * (c.z - C.MOUND_Z), gy = mr2 < 7.84 ? 0.25 * Math.sqrt(1 - mr2 / 7.84) : 0; // マウンドの高さ
@@ -1435,7 +1468,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       if (zs.marker) { const p = R.project(zs.marker.x, zs.marker.y, zc); const rad = (0.045 + Math.max(0, 1 - zs.marker.k) * 0.12) * ppm; g.lineWidth = 2; g.strokeStyle = 'rgba(255,255,255,' + (0.25 + zs.marker.k * 0.6) + ')'; g.beginPath(); g.arc(p.x, p.y, rad, 0, 7); g.stroke(); }
       if (zs.cursor) {
         const cu = zs.cursor, p = R.project(cu.x, cu.y, zc); const rx = cu.rx * ppm, ry = cu.ry * ppm; const col = cu.strong ? '#ff6a3d' : '#ffb627';
-        g.fillStyle = cu.strong ? 'rgba(255,106,61,0.16)' : 'rgba(255,182,39,0.14)'; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); g.ellipse(p.x, p.y, rx, ry, 0, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = cu.strong ? 'rgba(255,106,61,0.16)' : 'rgba(255,182,39,0.14)'; g.strokeStyle = col; g.lineWidth = 2.5; g.beginPath(); if (cu.bunt) { const w = rx * 1.3, h2 = Math.max(5, ry * 0.3); g.moveTo(p.x - w, p.y - h2); g.lineTo(p.x + w, p.y - h2); g.arc(p.x + w, p.y, h2, -1.5708, 1.5708); g.lineTo(p.x - w, p.y + h2); g.arc(p.x - w, p.y, h2, 1.5708, 4.7124); } else g.ellipse(p.x, p.y, rx, ry, 0, 0, 7); g.fill(); g.stroke();
         g.fillStyle = col; g.beginPath(); g.ellipse(p.x, p.y, rx * 0.22, ry * 0.22, 0, 0, 7); g.fill();
       }
     } }
@@ -1553,10 +1586,11 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     h += '<div class="trait">' + (tr ? tr.name + '　' + tr.desc : '') + '</div><div class="pot">伸びしろ ' + p.pot + '</div>';
     if (p.type === 'P') {
       h += statRow(p, 'velo', '球速', BB.veloScore(p.velo), 165).replace('<span class="v">' + p.velo + '</span>', '<span class="v">' + p.velo + '</span>') + statRow(p, 'control', '制球', p.control, 99) + statRow(p, 'stamina', 'スタミナ', p.stamina, 99);
-      const own = Object.keys(p.pitches);
-      own.forEach(k => { const lv = p.pitches[k], cost = BB.pitchCost(p, k), can = lv < 5 && p.pot > 0 && sv.coins >= cost; h += '<div class="stat"><span>' + C.PITCHES[k].name + '</span><span class="bar" style="--v:' + lv * 20 + '%"></span><span class="v">' + lv + '</span><button class="up" data-act="pitchup" data-k="' + k + '"' + (can ? '' : ' disabled') + '><b>+1</b>◎' + cost + '</button></div>'; });
-      const rest = Object.keys(C.PITCHES).filter(k => k !== 'ST' && !p.pitches[k]);
-      if (rest.length && own.length < 5) { const cost = BB.pitchCost(p, rest[0]), can = p.pot > 1 && sv.coins >= cost; h += '<div class="acts">' + rest.map(k => '<button class="up" data-act="pitchup" data-k="' + k + '"' + (can ? '' : ' disabled') + '><b>' + C.PITCHES[k].name + '</b>◎' + cost + '</button>').join('') + '</div>'; }
+      const own = Object.keys(p.pitches), best = BB.bestOf(p);
+      if (best === 'ST') h += '<div class="stat"><span><b class="best">★</b>ストレート</span><span></span><span class="v"></span><span></span></div>';
+      own.forEach(k => { const lv = p.pitches[k], cost = BB.pitchCost(p, k), can = lv < 5 && p.pot > 0 && sv.coins >= cost; h += '<div class="stat"><span>' + (k === best ? '<b class="best">★</b>' : '') + C.PITCHES[k].name + '</span><span class="bar" style="--v:' + lv * 20 + '%"></span><span class="v">' + lv + '</span><button class="up" data-act="pitchup" data-k="' + k + '"' + (can ? '' : ' disabled') + '><b>+1</b>◎' + cost + '</button></div>'; });
+      const rest = BB.pitchPool(p).filter(k => !p.pitches[k]);
+      if (rest.length && own.length < BB.MAX_BREAK) { const cost = BB.pitchCost(p, rest[0]), can = p.pot > 1 && sv.coins >= cost; h += '<div class="acts">' + rest.map(k => '<button class="up" data-act="pitchup" data-k="' + k + '"' + (can ? '' : ' disabled') + '><b>' + C.PITCHES[k].name + '</b>◎' + cost + '</button>').join('') + '</div>'; }
     } else {
       h += statRow(p, 'meet', 'ミート', p.meet, 99) + statRow(p, 'power', 'パワー', p.power, 99) + statRow(p, 'speed', '走力', p.speed, 99) + statRow(p, 'field', '守備', p.field, 99) + statRow(p, 'arm', '肩', p.arm, 99);
     }
@@ -1569,7 +1603,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
   }
   function candHtml(p, foot, sub) {
     const tr = p.trait ? C.TRAITS[p.trait] : null; const mini = (l, v, shown) => '<div class="mini"><span>' + l + '</span><span class="bar" style="--v:' + v + '%"></span><span class="v">' + (shown == null ? v : shown) + '</span></div>';
-    const b = p.type === 'P' ? mini('球速', BB.veloScore(p.velo), p.velo) + mini('制球', p.control) + mini('スタミナ', p.stamina) + '<div class="pt">' + Object.keys(p.pitches).map(k => '<span>' + C.PITCHES[k].name + ' ' + p.pitches[k] + '</span>').join('') + '</div>'
+    const b = p.type === 'P' ? mini('球速', BB.veloScore(p.velo), p.velo) + mini('制球', p.control) + mini('スタミナ', p.stamina) + '<div class="pt">' + (BB.bestOf(p) === 'ST' ? '<span>ストレート<b class="best">★</b></span>' : '') + Object.keys(p.pitches).map(k => '<span>' + C.PITCHES[k].name + (k === BB.bestOf(p) ? '<b class="best">★</b>' : '') + ' ' + p.pitches[k] + '</span>').join('') + '</div>'
       : mini('ミート', p.meet) + mini('パワー', p.power) + mini('走力', p.speed) + mini('守備', p.field) + mini('肩', p.arm);
     return '<div class="cand"><div class="hd"><b>' + esc(p.name) + '</b><span>' + BB.overall(p) + '</span></div><div class="ty">' + (sub ? esc(sub) + '　' : '') + C.CAT_JA[p.pos] + '・' + handJa(p) + '・' + p.arch + '　伸びしろ ' + p.pot + '</div><div class="tr">' + (tr ? tr.name : '') + '</div>' + b + '<div class="foot">' + foot + '</div></div>';
   }
@@ -1685,6 +1719,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       // 試合中
       case 'pinfo': if (!G.m || G.phase === 'menu') break; a.ui(); G.pause(true); UI.playerInfo(d.k === 'bat' ? G.m.batter : G.m.pitcher); break;
       case 'strong': G.toggleStrong(); break;
+      case 'bunt': G.toggleBunt(); break;
       case 'swing': G.action('swing'); break;
       case 'throw': G.action('throw'); break;
       case 'ff': G.toggleFF(); break;
@@ -1705,7 +1740,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     m.innerHTML = '<div class="dlg"><h2>' + (inMatch ? '一時停止' : '設定') + '</h2>'
       + '<div class="optrow"><span>音</span>' + seg('sound', [[1, 'あり'], [0, 'なし']], sv.sound ? 1 : 0) + '</div>'
       + (inMatch ? '' : '<div class="optrow"><span>イニング</span>' + seg('inn', [[3, '3'], [6, '6'], [9, '9']], sv.innings) + '</div><div class="optrow"><span>チーム名</span><div style="display:flex;gap:6px"><input id="tname" maxlength="12" value="' + esc(sv.teamName) + '" style="flex:1;min-width:0;min-height:44px;background:var(--night);border:2px solid var(--line);border-radius:4px;color:var(--ink);font:inherit;padding:0 10px"><button class="btn" data-act="rename" style="min-height:44px;padding:0 12px">変更</button></div></div>')
-      + '<div class="klist"><kbd>マウス / ドラッグ</kbd><span>カーソルを動かす</span><kbd>クリック / Space</kbd><span>振る・投げる</span><kbd>Shift</kbd><span>強振の切り替え</span><kbd>1〜6</kbd><span>球種</span><kbd>A W D S</kbd><span>守備: 三塁・二塁・一塁・本塁へ送球(矢印キーも可)</span><kbd>W / S</kbd><span>走塁: 走る・止まる</span><kbd>Esc</kbd><span>一時停止</span></div>'
+      + '<div class="klist"><kbd>マウス / ドラッグ</kbd><span>カーソルを動かす</span><kbd>クリック / Space</kbd><span>振る・投げる</span><kbd>Shift</kbd><span>強振の切り替え</span><kbd>1〜6</kbd><span>球種</span><kbd>A W D S</kbd><span>守備: 三塁・二塁・一塁・本塁へ送球(矢印キーも可)</span><kbd>W / S</kbd><span>走塁: 走る・止まる</span><kbd>B</kbd><span>バントの構え(もう一度で戻す)</span><kbd>Esc</kbd><span>一時停止</span></div>'
       + '<div class="go"><button class="btn pri" data-act="close" id="mfirst">' + (inMatch ? '再開' : '閉じる') + '</button>' + '<button class="btn" data-act="fs">全画面</button>' + (inMatch ? '<button class="btn danger" data-act="quit">試合をやめる</button>' : '<button class="btn danger" data-act="reset">チームを作り直す</button>') + '</div></div>';
     $('#mfirst').focus();
   };
@@ -1716,7 +1751,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const row = (l, v, shown) => '<div class="stat ro"><span>' + l + '</span><span class="bar" style="--v:' + v + '%"></span><span class="v">' + (shown == null ? v : shown) + '</span></div>';
     let b, today = '';
     if (p.type === 'P') {
-      b = row('球速', BB.veloScore(p.velo), p.velo) + row('制球', p.control) + row('スタミナ', p.stamina) + Object.keys(p.pitches).map(k => row(C.PITCHES[k].name, p.pitches[k] * 20, p.pitches[k])).join('');
+      b = row('球速', BB.veloScore(p.velo), p.velo) + row('制球', p.control) + row('スタミナ', p.stamina) + (BB.bestOf(p) === 'ST' ? row('ストレート ★', 60, '') : '') + Object.keys(p.pitches).map(k => row(C.PITCHES[k].name + (k === BB.bestOf(p) ? ' ★' : ''), p.pitches[k] * 20, p.pitches[k])).join('');
       if (st) today = st.pk + '奪三振　被安打' + st.ph + '　失点' + st.pr;
     } else {
       b = row('ミート', p.meet) + row('パワー', p.power) + row('走力', p.speed) + row('守備', p.field) + row('肩', p.arm);
@@ -1741,17 +1776,20 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     $('#cardB').innerHTML = '<div class="who"><small>' + m.order + '番 ' + C.SLOT_JA[it.slot] + '</small>' + esc(b.name) + '</div><div class="sub">' + meters(b) + '<span>' + st.ab + '打数' + st.h + '安打</span><span class="tr">' + tb + '</span></div>';
     $('#cardP').innerHTML = '<div class="who"><small>投</small>' + esc(p.name) + '</div><div class="sub"><span class="tr">' + tp + '</span><span>' + m.pitchCount[1 - m.half] + '球</span><span class="sta' + (left < 0.3 ? ' low' : '') + '" style="--v:' + Math.round(left * 100) + '%"></span></div>';
   };
+  // 走塁: 選んだほうのボタンを光らせる
+  UI.runSel = function (a) { document.querySelectorAll('#runCtl .rc').forEach(b => b.classList.toggle('on', !!a && b.dataset.down === a)); };
   UI.chips = function (pitcher, sel) {
-    const keys = ['ST'].concat(Object.keys(pitcher.pitches));
-    UI.el.chips.innerHTML = keys.map((k, i) => { const lv = k === 'ST' ? 0 : pitcher.pitches[k]; return '<button class="chip' + (k === sel ? ' sel' : '') + '" data-act="ptype" data-k="' + k + '"><kbd>' + (i + 1) + '</kbd>' + C.PITCHES[k].name + '<span class="dir">' + dirFor(k, pitcher) + '</span>' + (lv ? '<span class="lv">' + [1, 2, 3, 4, 5].map(n => '<i class="' + (n <= lv ? 'on' : '') + '"></i>').join('') + '</span>' : '') + '</button>'; }).join('');
+    const keys = ['ST'].concat(Object.keys(pitcher.pitches)), best = BB.bestOf(pitcher);
+    UI.el.chips.innerHTML = keys.map((k, i) => { const lv = k === 'ST' ? 0 : pitcher.pitches[k]; return '<button class="chip' + (k === sel ? ' sel' : '') + '" data-act="ptype" data-k="' + k + '"><kbd>' + (i + 1) + '</kbd>' + C.PITCHES[k].name + (k === best ? '<b class="best">★</b>' : '') + '<span class="dir">' + dirFor(k, pitcher) + '</span>' + (lv ? '<span class="lv">' + [1, 2, 3, 4, 5].map(n => '<i class="' + (n <= lv ? 'on' : '') + '"></i>').join('') + '</span>' : '') + '</button>'; }).join('');
   };
   // 送球先のボタン: 走者が向かっている塁を光らせ、投げられる間は枠を強調する
   UI.diaState = function (L) { let k = L.need ? 'n' : ''; const hot = [0, 0, 0, 0]; for (const r of L.runners) if (L.moving(r)) hot[(r.from + r.adv) % 4] = 1; k += hot.join(''); if (k === UI._dia) return; UI._dia = k; $('#dia').classList.toggle('need', !!L.need); document.querySelectorAll('#dia .db').forEach(b => b.classList.toggle('hot', !!hot[+b.dataset.down[1]])); };
   UI.setMode = function (mode, ctl) { // 'bat' | 'pitch' | 'gauge' | 'play' | 'none'。ctl: 'field' | 'run'
     const sv = S(), sh = (id, v) => $(id).classList.toggle('hide', !v);
-    sh('#btnSwing', mode === 'bat'); sh('#btnStrong', mode === 'bat'); sh('#chips', mode === 'pitch'); sh('#btnThrow', mode === 'pitch' || mode === 'gauge'); sh('#btnFF', mode === 'play' && !ctl); sh('#dia', mode === 'play' && ctl === 'field'); sh('#runCtl', mode === 'play' && ctl === 'run'); UI._dia = '';
+    sh('#btnSwing', mode === 'bat'); sh('#btnStrong', mode === 'bat'); sh('#btnBunt', mode === 'bat'); sh('#chips', mode === 'pitch'); sh('#btnThrow', mode === 'pitch' || mode === 'gauge'); sh('#btnFF', mode === 'play' && !ctl); sh('#dia', mode === 'play' && ctl === 'field'); sh('#runCtl', mode === 'play' && ctl === 'run'); UI._dia = '';
     sh('#keysBat', mode === 'bat' && !sv.tutorial.bat); sh('#keysPit', (mode === 'pitch' || mode === 'gauge') && !sv.tutorial.pitch);
     $('#btnThrow').textContent = mode === 'gauge' ? 'いま' : '投げる';
+    const bu = $('#btnBunt'); bu.classList.toggle('on', !!BB.G.bunt); bu.innerHTML = document.body.classList.contains('touch') ? 'バント' : '<kbd style="font-family:var(--led);font-weight:400;font-size:12px;border:1px solid currentColor;border-radius:3px;padding:0 5px">B</kbd>バント';
     const st = $('#btnStrong'); st.classList.toggle('on', !!BB.G.strong); if (!document.body.classList.contains('touch')) st.innerHTML = '<kbd style="font-family:var(--led);font-weight:400;font-size:12px;border:1px solid currentColor;border-radius:3px;padding:0 5px">Shift</kbd>強振'; else st.textContent = '強振';
     $('#btnFF').classList.toggle('on', BB.G.speed > 1);
   };
@@ -1770,11 +1808,11 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
   const hex = (v, d) => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : d;
   function cleanPlayer(p, i) {
     p = p || {}; const P = p.type === 'P'; const pitches = {};
-    if (p.pitches && typeof p.pitches === 'object') for (const k in C.PITCHES) if (k !== 'ST' && p.pitches[k]) pitches[k] = Math.round(num(p.pitches[k], 1, 5, 1));
+    if (p.pitches && typeof p.pitches === 'object') for (const k in C.PITCHES) if (k !== 'ST' && p.pitches[k] && Object.keys(pitches).length < BB.MAX_BREAK) pitches[k] = Math.round(num(p.pitches[k], 1, 5, 1));
     const lk = p.look || {};
     return { id: 'net' + i, name: str(p.name, 8, '選手'), type: P ? 'P' : 'F', pos: ['C', 'IF', 'OF', 'P'].includes(p.pos) ? p.pos : 'IF', hand: p.hand === 'L' ? 'L' : 'R', bats: p.bats === 'L' ? 'L' : 'R', arch: str(p.arch, 6, ''),
       meet: Math.round(num(p.meet, 1, 99, 30)), power: Math.round(num(p.power, 1, 99, 30)), speed: Math.round(num(p.speed, 1, 99, 30)), field: Math.round(num(p.field, 1, 99, 30)), arm: Math.round(num(p.arm, 1, 99, 30)),
-      velo: Math.round(num(p.velo, 100, 165, 125)), control: Math.round(num(p.control, 1, 99, 30)), stamina: Math.round(num(p.stamina, 1, 99, 30)), pitches, trait: C.TRAITS[p.trait] ? p.trait : null, pot: 0,
+      velo: Math.round(num(p.velo, 100, 165, 125)), control: Math.round(num(p.control, 1, 99, 30)), stamina: Math.round(num(p.stamina, 1, 99, 30)), pitches, best: p.best === 'ST' || pitches[p.best] ? p.best : undefined, trait: C.TRAITS[p.trait] ? p.trait : null, pot: 0,
       look: { skin: hex(lk.skin, '#f3c9a2'), build: num(lk.build, 0.9, 1.12, 1), tall: num(lk.tall, 0.92, 1.1, 1) }, fid: str(p.id, 40, 'x' + i) };
   }
   function cleanTeam(t) {
@@ -1790,7 +1828,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     return { type: p.type, name: C.PITCHES[p.type].name, kmh: Math.round(num(p.kmh, 60, 175, 120)), T: num(p.T, 0.4, 2.5, 0.8), rel: { x: num(p.rel && p.rel.x, -0.6, 0.6, -0.48), y: 1.72 }, cross, b: { x: num(p.b && p.b.x, -0.6, 0.6, 0), y: num(p.b && p.b.y, -0.8, 0.3, 0) }, hump: num(p.hump, 0, 0.5, 0),
       inZone: !!p.inZone, miss: !!p.miss, power: num(p.power, 0, 1, 1), breakMag: num(p.breakMag, 0, 1, 0), aim: xy(p.aim, 0.7, 1.6) };
   };
-  N.cleanCon = function (c) { if (!c) return null; const phi = num(c.phi, -120, 120, 0); return { kind: Math.abs(phi) > 45 ? 'foul' : 'inplay', ev: num(c.ev, 30, 200, 100), la: num(c.la, -38, 78, 10), phi, just: !!c.just, dt: num(c.dt, -1, 1, 0), n: num(c.n, 0, 2, 0.5), q: num(c.q, 0, 1, 0.5), strong: !!c.strong }; };
+  N.cleanCon = function (c) { if (!c) return null; const phi = num(c.phi, -120, 120, 0); return { bunt: !!c.bunt, kind: Math.abs(phi) > 45 ? 'foul' : 'inplay', ev: num(c.ev, c.bunt ? 15 : 30, c.bunt ? 60 : 200, 100), la: num(c.la, -38, 78, 10), phi, just: !!c.just, dt: num(c.dt, -1, 1, 0), n: num(c.n, 0, 2, 0.5), q: num(c.q, 0, 1, 0.5), strong: !!c.strong }; };
   N.take = function (k) { const a = N.q[k]; return a && a.length ? a.shift() : undefined; };
   N.send = function (o) { try { if (N.tp) N.tp.send(o); } catch (e) { } };
   function incoming(d) {
@@ -1834,7 +1872,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
 // ===== game: 試合の進行・入力・演出のつなぎ込み =====
 (function () {
   const { clamp, lerp, rr, rnd } = BB.u; const C = BB.C, R = BB.R, A = BB.A, UI = BB.UI;
-  const G = BB.G = { save: null, m: null, clock: { t: 0, waits: [], run: 0 }, freeze: 0, speed: 1, paused: false, update: null, phase: 'menu', cursor: { x: 0, y: 0.8 }, strong: false, input: { swing: false }, keys: {}, marks: [], pit: null };
+  const G = BB.G = { save: null, m: null, clock: { t: 0, waits: [], run: 0 }, freeze: 0, speed: 1, paused: false, update: null, phase: 'menu', cursor: { x: 0, y: 0.8 }, strong: false, bunt: false, input: { swing: false }, keys: {}, marks: [], pit: null };
   const CANCEL = { cancel: true };
   function wait(s) { const id = G.clock.run; return new Promise((res, rej) => G.clock.waits.push({ at: G.clock.t + s, res, rej, id })); }
   function until(fn) { const id = G.clock.run; return new Promise((res, rej) => G.clock.waits.push({ fn, res, rej, id })); }
@@ -1908,6 +1946,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       if (G.phase === 'play' && G.live && k.startsWith('Arrow')) { e.preventDefault(); if (e.repeat) return; if (G.ctl === 'field') G.action({ ArrowDown: 't0', ArrowRight: 't1', ArrowUp: 't2', ArrowLeft: 't3' }[k]); else if (G.ctl === 'run') G.action(k === 'ArrowUp' || k === 'ArrowRight' ? 'go' : 'stop'); return; }
       if (k === ' ' || k === 'z' || k === 'Z' || (k === 'Enter' && !(e.target.closest && e.target.closest('button')))) { e.preventDefault(); if (!e.repeat) G.action('key'); }
       else if (k === 'Shift' || k === 'x' || k === 'X') { if (!e.repeat) G.toggleStrong(); }
+      else if (k === 'b' || k === 'B' || k === 'c' || k === 'C') { if (!e.repeat) G.toggleBunt(); }
       else if (k === 'Escape' || k === 'p' || k === 'P') { if (G.paused) { UI.closeModal(); G.pause(false); } else { G.pause(true); UI.settings(true); } }
       else if (k >= '1' && k <= '9' && G.phase === 'pitch-select') { const keys = ['ST'].concat(Object.keys(G.m.pitcher.pitches)); if (keys[+k - 1]) G.selectPitch(keys[+k - 1]); }
       if (k === 'F9') { G.bot = !G.bot; UI.toast(G.bot ? '自動プレイ(確認用)' : '自動プレイ解除'); } else if (k === 'F8') G.turbo = G.turbo > 1 ? 1 : 4;
@@ -1922,7 +1961,9 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     if (k.ArrowLeft || k.a || k.A) mx--; if (k.ArrowRight || k.d || k.D) mx++; if (k.ArrowUp || k.w || k.W) my++; if (k.ArrowDown || k.s || k.S) my--;
     if (mx || my) { G.cursor.x += mx * v * (R.camMode === 'mound' ? -1 : 1); G.cursor.y += my * v; aimClamp(); }
   }
-  G.toggleStrong = function () { if (G.phase !== 'bat') return; G.strong = !G.strong; A.ui(); UI.setMode('bat'); };
+  G.toggleStrong = function () { if (G.phase !== 'bat') return; G.strong = !G.strong; if (G.strong) G.bunt = false; A.ui(); UI.setMode('bat'); };
+  // バントの構え。球が来る前ならもう一度押して引ける
+  G.toggleBunt = function () { if (G.phase !== 'bat' || G.buntLock) return; G.bunt = !G.bunt; if (G.bunt) G.strong = false; A.ui(); UI.setMode('bat'); if (G.net) BB.Net.send({ k: 'bn', on: G.bunt }); };
   G.toggleFF = function () { if (G.live && (G.live.o.userField || G.live.o.userRun)) return; G.speed = G.speed > 1 ? 1 : 2.6; UI.setMode(G.phase === 'play' ? 'play' : 'none'); };
   G.selectPitch = function (k) { if (G.phase !== 'pitch-select' || !G.pit) return; G.pit.type = k; A.ui(); UI.chips(G.m.pitcher, k); };
   // src: 'tap'(画面) 'key' 'swing' 'throw'(ボタン)
@@ -1943,7 +1984,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
   };
   G.startMatch = function (oppIdx) { const s = G.save; begin(new BB.Match(BB.makeCpuTeam(oppIdx), BB.userTeam(s), { innings: s.innings }), oppIdx, null); };
   function begin(match, oppIdx, net) {
-    G.m = match; G.net = net; G.oppIdx = oppIdx; G.clock.run++; G.speed = 1; G.slow = 1; G.live = null; G.freeze = 0; G.strong = false; G.marks = [];
+    G.m = match; G.net = net; G.oppIdx = oppIdx; G.clock.run++; G.speed = 1; G.slow = 1; G.live = null; G.freeze = 0; G.strong = false; G.bunt = false; G.marks = [];
     UI.showHud(); R.drawBoard(G.m); G.phase = 'idle';
     runMatch().catch(e => { if (e !== CANCEL) { console.error(e); } });
   }
@@ -1973,7 +2014,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const sv = G.save; if (m.bat && half === 1 && !sv.tutorial.bat) { sv.tutorial.bat = true; BB.store.save(); } if (half === 0 && !sv.tutorial.pitch && m.outs >= 2) { sv.tutorial.pitch = true; BB.store.save(); }
   }
 
-  function breakOf(pit, type) { const P = C.PITCHES[type]; if (type === 'ST') return { x: 0, y: 0.08 }; const amt = 0.45 + 0.11 * (pit.pitches[type] || 1); return { x: P.bx * hs(pit) * amt, y: P.by * amt }; }
+  function breakOf(pit, type) { const P = C.PITCHES[type]; if (type === 'ST') return { x: 0, y: 0.08 }; const amt = (0.45 + 0.11 * (pit.pitches[type] || 1)) * (BB.bestOf(pit) === type ? 1.18 : 1); return { x: P.bx * hs(pit) * amt, y: P.by * amt }; }
 
   async function onePitch() {
     const m = G.m, userBats = m.bat.isUser, pit = m.pitcher, bat = m.batter;
@@ -1986,7 +2027,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     let sel, netPitch = null;
     if (userBats) {
       G.phase = 'bat'; UI.setMode('bat');
-      G.update = () => { const r = BB.cursorRadius(bat, G.strong, m.batMods().meetMul); zs.cursor = { x: G.cursor.x, y: G.cursor.y, rx: r.rx, ry: r.ry, strong: G.strong }; G.input.swing = false; };
+      G.update = () => { const r = BB.cursorRadius(bat, G.strong, m.batMods().meetMul); zs.cursor = { x: G.cursor.x, y: G.cursor.y, rx: r.rx, ry: r.ry, strong: G.strong, bunt: G.bunt }; G.input.swing = false; buntPose(R.chars.bat, G.bunt, G.cursor.y); };
       if (G.net) { await until(() => BB.Net.take('w')); P.dur = 1.0; P.setMode('pitch'); P.t = 0; let pm; do { pm = BB.Net.cleanPitch((await until(() => BB.Net.take('p'))).pitch); } while (!pm); netPitch = pm;  await until(() => P.t >= 0.7); }
       else {
         sel = BB.cpuPitch(pit, ctx);
@@ -2017,12 +2058,12 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       const con = out.con; UI.read(read);
       G.marks.push({ x: pitch.cross.x, y: pitch.cross.y, color: '#ffb627', a: 0.55 });
       const bp = BB.pitchPos(pitch, 1);
-      A.bat(con.q); G.freeze = 0.04 + con.q * (con.just ? 0.12 : 0.06); R.shake = 0.03 + con.q * (con.just ? 0.22 : 0.08);
-      R.fxAt('hit_orange', bp.x, bp.y, bp.z, 0.55 + con.q * 0.6); if (con.just) { R.fxAt('shockwave_orange', bp.x, bp.y, bp.z, 1.5); R.flash = 0.25; }
-      if (userBats) UI.judge(con.just ? 'ジャストミート' : con.dt < -0.035 ? '早い' : con.dt > 0.035 ? '遅い' : 'ミート', con.just ? '#ffb627' : '#f4f1e6');
+      A.bat(con.q); G.freeze = con.bunt ? 0 : 0.04 + con.q * (con.just ? 0.12 : 0.06); R.shake = con.bunt ? 0 : 0.03 + con.q * (con.just ? 0.22 : 0.08);
+      R.fxAt('hit_orange', bp.x, bp.y, bp.z, con.bunt ? 0.3 : 0.55 + con.q * 0.6); if (con.just) { R.fxAt('shockwave_orange', bp.x, bp.y, bp.z, 1.5); R.flash = 0.25; }
+      if (con.bunt) { if (userBats) UI.judge('バント', '#f4f1e6'); } else if (userBats) UI.judge(con.just ? 'ジャストミート' : con.dt < -0.035 ? '早い' : con.dt > 0.035 ? '遅い' : 'ミート', con.just ? '#ffb627' : '#f4f1e6');
       UI.setMode('none'); zs.cursor = null; zs.aim = null; zs.gauge = null;
-      const res = await playAnim(con, pitch, out.seed);
-      ev = m.play(res); UI.hud(m);
+      const two = m.strikes === 2, res = await playAnim(con, pitch, out.seed);
+      if (res.foul && con.bunt && two) { ev = m.strike('swing'); UI.banner('スリーバント失敗', 'bad', 0.9); } else ev = m.play(res); UI.hud(m);
     }
     await showEvents(ev);
   }
@@ -2059,27 +2100,34 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const m = G.m, bat = m.batter; const st = { t: 0, swung: false, resolved: false, done: null };
     const remoteBat = G.net && !userBats;
     let cpuSw = null; if (userBats ? G.bot : !G.net) { const s = BB.cpuSwing(bat, pitch, ctx); if (s.swing) cpuSw = s; }
-    const bc = R.chars.bat; G.input.swing = false;
+    const bc = R.chars.bat; G.input.swing = false; G.buntLock = false;
+    // CPU のバント: 構えて、球の来るあたりにバットを出す
+    let cpuBunt = null; if (!userBats && !G.net && BB.cpuBunts(bat, Object.assign({ outs: m.outs, bases: m.bases }, ctx))) { cpuSw = null; cpuBunt = { x: pitch.cross.x + BB.u.gauss() * 0.06, y: pitch.cross.y + 0.02 + BB.u.gauss() * 0.05 }; }
+    const doBunt = (x, y) => { st.swung = true; st.resolved = true; G.buntLock = true; const con = BB.buntResult(bat, pitch, { x, y }, m.batMods()); if (con.kind === 'miss') { st.buntMiss = true; return; } st.done = { kind: 'contact', con }; };
     const doSwing = (x, y, strong) => { st.swung = true; st.swT = st.t; st.con = BB.swingResult(bat, pitch, { t: st.t, x, y, strong }, m.batMods()); bc.batY = clamp(y - 0.52 * bc.root.scale.y, 0.02, 0.72); bc.setMode('swing'); bc.t = 0; if (G.net) BB.Net.send({ k: 'sw', y }); };
     A.whoosh();
     G.update = (dt) => {
       st.t += dt; const s = st.t / pitch.T; if (G.afterRelease) G.afterRelease(dt);
       if (remoteBat) { // 相手の打者: スイングと結果は相手の画面で決まり、届いたものを見せる
+        const bn = BB.Net.take('bn'); if (bn) G.rb = !!bn.on; if (!st.swung) buntPose(bc, !!G.rb, pitch.cross.y);
         const sw = BB.Net.take('sw'); if (sw) { bc.batY = clamp((typeof sw.y === 'number' && isFinite(sw.y) ? sw.y : 0.8) - 0.52 * bc.root.scale.y, 0.02, 0.72); bc.setMode('swing'); bc.t = 0; st.swung = true; }
         if (s >= 0.98 && !st.done) { const r = BB.Net.take('r'); if (r) { const con = r.kind === 'contact' ? BB.Net.cleanCon(r.con) : null; st.done = con ? { kind: 'contact', con, seed: (r.seed | 0) || 1 } : { kind: r.kind === 'miss' ? 'miss' : 'take' }; } }
         R.setBall(BB.pitchPos(pitch, Math.min(s, 1.06)), true); if (R.mitt.visible) { const k = clamp(s * 1.3, 0, 1), mp = R.mitt.position; mp.x = lerp(pitch.aim.x, pitch.cross.x, k); mp.y = lerp(pitch.aim.y, pitch.cross.y - 0.03, k); }
         return;
       }
-      if (userBats) { const r = BB.cursorRadius(bat, G.strong, m.batMods().meetMul); zs.cursor = { x: G.cursor.x, y: G.cursor.y, rx: r.rx, ry: r.ry, strong: G.strong }; if (s < 1) zs.marker = { x: pitch.cross.x - pitch.b.x * (1 - s) * (1 - s), y: pitch.cross.y - pitch.b.y * (1 - s) * (1 - s), k: s }; else zs.marker = null; }
+      if (userBats) { const r = BB.cursorRadius(bat, G.strong, m.batMods().meetMul); zs.cursor = { x: G.cursor.x, y: G.cursor.y, rx: r.rx, ry: r.ry, strong: G.strong, bunt: G.bunt }; if (!st.swung) buntPose(bc, G.bunt, G.cursor.y); if (s < 1) zs.marker = { x: pitch.cross.x - pitch.b.x * (1 - s) * (1 - s), y: pitch.cross.y - pitch.b.y * (1 - s) * (1 - s), k: s }; else zs.marker = null; }
       if (cpuSw && !st.swung && st.t >= cpuSw.t) doSwing(cpuSw.x, cpuSw.y, cpuSw.strong);
-      if (userBats && G.input.swing && !st.swung) doSwing(G.cursor.x, G.cursor.y, G.strong);
+      if (cpuBunt && !st.swung) { buntPose(bc, true, cpuBunt.y); if (s >= 0.985) doBunt(cpuBunt.x, cpuBunt.y); }
+      if (userBats && G.bunt && !G.bot && !st.swung) { if (s >= 0.985) doBunt(G.cursor.x, G.cursor.y); }
+      else if (userBats && G.input.swing && !st.swung) doSwing(G.cursor.x, G.cursor.y, G.strong);
+      if (st.done) return;
       G.input.swing = false;
-      if (st.swung && !st.resolved && st.t >= st.swT + C.SWING_LEAD) { st.resolved = true; if (st.con.kind !== 'miss') { st.done = { kind: 'contact', con: st.con }; return; } A.whoosh(); if (userBats) UI.judge(st.con.dt < -0.09 ? '早い' : st.con.dt > 0.09 ? '遅い' : 'はずれ', '#8b93ab'); }
+      if (st.swung && !st.resolved && !st.buntMiss && st.t >= st.swT + C.SWING_LEAD) { st.resolved = true; if (st.con.kind !== 'miss') { st.done = { kind: 'contact', con: st.con }; return; } A.whoosh(); if (userBats) UI.judge(st.con.dt < -0.09 ? '早い' : st.con.dt > 0.09 ? '遅い' : 'はずれ', '#8b93ab'); }
       R.setBall(BB.pitchPos(pitch, Math.min(s, 1.06)), true);
       if (R.mitt.visible) { const k = clamp(s * 1.3, 0, 1), mp = R.mitt.position; mp.x = lerp(pitch.aim.x, pitch.cross.x, k); mp.y = lerp(pitch.aim.y, pitch.cross.y - 0.03, k); }
       if (s >= 1.06 && !st.done && (!st.swung || st.resolved)) st.done = { kind: st.swung ? 'miss' : 'take' };
     };
-    const r = await until(() => st.done); G.afterRelease = null;
+    const r = await until(() => st.done); G.afterRelease = null; G.buntLock = false;
     if (G.net && userBats) { if (r.kind === 'contact') r.seed = 1 + Math.floor(Math.random() * 2e9); BB.Net.send({ k: 'r', kind: r.kind, con: r.con, seed: r.seed }); } R.chars.P.uMan = null; if (R.chars.P.mode === 'pitch') R.chars.P.setMode('ready');
     G.phase = 'idle'; return r;
   }
@@ -2094,7 +2142,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       G.update = (dt) => { L.step(dt); R.setBall(BB.ballAt(fl, L.t), true); };
       await wait(0.7); R.setBall(null); UI.banner('ファウル', '', 0.7); await wait(0.6); G.phase = 'idle'; G.update = null; G.live = null; return L.result();
     }
-    const ctl = G.ctl = L.type === 'hr' ? null : net ? (userBats ? 'run' : 'field') : L.o.userField ? 'field' : L.o.userRun ? 'run' : null;
+    UI.runSel(null); const ctl = G.ctl = L.type === 'hr' ? null : net ? (userBats ? 'run' : 'field') : L.o.userField ? 'field' : L.o.userRun ? 'run' : null;
     R.zoneState.show = false; R.camK = 2.2; R.setCam('play'); R.focus = { x: 0, y: 1, z: 6 }; bc.setRole('run'); UI.setMode('play', ctl);
     for (const k in R.chars) R.chars[k].thr = null;
     L.runners.forEach(r => { r.c = r.isBatter ? bc : R.chars['r' + r.from]; if (r.c) { r.c.show(true); r.c.setAlpha(1); } r.lp = r.pos; });
@@ -2163,11 +2211,11 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
   }
 
   // 打球の結果を、走者の番号(両方の画面で同じ並び)に直して送る・受け取る
-  function packRes(L, res) { const ix = p => L.runners.findIndex(r => r.pl === p); return { type: res.type, desc: res.desc, outs: res.outs, runs: res.runs, hit: res.hit, error: !!res.error, sacFly: !!res.sacFly, batterOut: !!res.batterOut, bases: res.bases.map(p => p ? ix(p) : -1), scorers: res.scorers.map(ix) }; }
+  function packRes(L, res) { const ix = p => L.runners.findIndex(r => r.pl === p); return { sacBunt: !!res.sacBunt, type: res.type, desc: res.desc, outs: res.outs, runs: res.runs, hit: res.hit, error: !!res.error, sacFly: !!res.sacFly, batterOut: !!res.batterOut, bases: res.bases.map(p => p ? ix(p) : -1), scorers: res.scorers.map(ix) }; }
   function unpackRes(L, d) {
     d = d || {}; const n = L.runners.length, ok = i => Number.isInteger(i) && i >= 0 && i < n, int = (v, a, b) => Number.isInteger(v) ? clamp(v, a, b) : a;
     const types = ['flyout', 'groundout', 'dp', 'fc', 'error', 'hit'];
-    return { fl: L.fl, foul: L.foul, type: types.includes(d.type) ? d.type : 'groundout', desc: typeof d.desc === 'string' ? d.desc.slice(0, 40) : '', outs: int(d.outs, 0, 3), runs: int(d.runs, 0, 4), hit: int(d.hit, 0, 4), error: !!d.error, sacFly: !!d.sacFly, batterOut: !!d.batterOut,
+    return { sacBunt: !!d.sacBunt, fl: L.fl, foul: L.foul, type: types.includes(d.type) ? d.type : 'groundout', desc: typeof d.desc === 'string' ? d.desc.slice(0, 40) : '', outs: int(d.outs, 0, 3), runs: int(d.runs, 0, 4), hit: int(d.hit, 0, 4), error: !!d.error, sacFly: !!d.sacFly, batterOut: !!d.batterOut,
       bases: [0, 1, 2].map(i => Array.isArray(d.bases) && ok(d.bases[i]) ? L.runners[d.bases[i]].pl : null), scorers: (Array.isArray(d.scorers) ? d.scorers : []).filter(ok).map(i => L.runners[i].pl) };
   }
   // 送球・走塁の操作。通信対戦で部屋に入った側は、進行役へ送る(自分の画面にもすぐ反映する)
@@ -2175,9 +2223,11 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const L = G.live; if (!L || G.phase !== 'play') return false; let ok = false;
     if (G.ctl === 'field' && a[0] === 't') { L.chooseThrow(+a[1]); ok = true; } else if (G.ctl === 'run' && (a === 'go' || a === 'stop')) ok = L.setRun(a === 'go');
     if (G.net && !G.net.host && (ok || a[0] === 't')) BB.Net.send({ k: 'i', a });
+    if (G.ctl === 'run' && (a === 'go' || a === 'stop')) UI.runSel(a);
     return ok;
   }
   G.playInput = playInput;
+  function buntPose(c, on, y) { if (on) { c.batY = clamp(y - 0.52 * c.root.scale.y, 0.06, 0.7); if (c.mode !== 'bunt') c.setMode('bunt'); } else if (c.mode === 'bunt') c.setMode('stance'); }
   async function showEvents(ev) {
     const m = G.m;
     for (const e of ev) {

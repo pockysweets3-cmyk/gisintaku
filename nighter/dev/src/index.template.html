@@ -80,6 +80,10 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 #btnSwing,#btnThrow{right:16px;bottom:84px;width:108px;height:108px;font-size:24px}
 #btnStrong{left:16px;bottom:84px;width:78px;height:78px;font-size:15px;background:rgba(10,16,34,.9);color:var(--ink);border:3px solid var(--line)}
 #btnStrong.on{background:#ff6a3d;border-color:#ff6a3d;color:var(--night)}
+#btnBunt{left:16px;bottom:176px;width:78px;height:78px;font-size:15px;background:rgba(10,16,34,.9);color:var(--ink);border:3px solid var(--line)}
+#btnBunt.on{background:var(--blue);border-color:var(--blue);color:var(--night)}
+body:not(.touch) #btnBunt{width:auto;height:44px;border-radius:4px;padding:0 12px;bottom:74px;left:132px;font-family:var(--body);gap:8px;display:flex}
+.best{color:var(--amber);font-weight:900;margin:0 3px}
 #btnFF{right:16px;bottom:84px;width:64px;height:64px;font-size:18px;background:rgba(10,16,34,.9);color:var(--ink);border:2px solid var(--line)}
 #btnFF.on{background:var(--amber);color:var(--night)}
 #btnPause{position:absolute;right:10px;top:10px;width:44px;height:44px;font-family:var(--led);font-size:18px;background:rgba(10,16,34,.9);border:2px solid var(--line);border-radius:4px}
@@ -87,7 +91,7 @@ body:not(.touch) #btnSwing,body:not(.touch) #btnThrow{display:none}
 body:not(.touch) #btnStrong{width:auto;height:44px;border-radius:4px;padding:0 12px;bottom:74px;font-family:var(--body);gap:8px;display:flex}
 body.touch .keys{display:none}
 body.touch #chips{bottom:204px}
-@media (max-width:640px){.keys{display:none}#sb{transform:scale(.8);transform-origin:left top}.pcard{bottom:auto;min-width:0;max-width:none;padding:4px 8px}#cardB{top:10px;left:174px;right:62px}#cardP{top:62px;left:174px;right:10px}#btnSwing,#btnThrow,#btnStrong,#btnFF{bottom:24px}body.touch #chips{bottom:146px}.pcard .who{font-size:14px}.pcard .sub{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}.pcard .tr{display:none}#read{top:24%}}
+@media (max-width:640px){.keys{display:none}#sb{transform:scale(.8);transform-origin:left top}.pcard{bottom:auto;min-width:0;max-width:none;padding:4px 8px}#cardB{top:10px;left:174px;right:62px}#cardP{top:62px;left:174px;right:10px}#btnSwing,#btnThrow,#btnStrong,#btnFF{bottom:24px}#btnBunt{bottom:112px}body.touch #chips{bottom:146px}.pcard .who{font-size:14px}.pcard .sub{flex-wrap:nowrap;overflow:hidden;white-space:nowrap}.pcard .tr{display:none}#read{top:24%}}
 #dia{position:absolute;left:50%;bottom:66px;width:176px;height:176px;transform:translateX(-50%);pointer-events:none}
 .db{position:absolute;width:62px;height:62px;border-radius:50%;background:rgba(10,16,34,.9);border:3px solid var(--line);color:var(--ink);font-family:var(--disp);font-weight:900;font-size:20px;display:grid;place-items:center;transition:transform .1s}
 .db:active{transform:scale(.93)}
@@ -98,9 +102,9 @@ body.touch #chips{bottom:204px}
 #dia.need .db.hot{background:var(--red);border-color:var(--red);color:var(--ink)}
 #runCtl{position:absolute;left:50%;bottom:84px;transform:translateX(-50%);display:flex;gap:14px}
 .rc{position:relative;min-width:112px;height:64px;border-radius:4px;background:rgba(10,16,34,.9);border:3px solid var(--line);color:var(--ink);font-family:var(--disp);font-weight:900;letter-spacing:.06em;font-size:20px;transition:transform .1s}
-.rc:active{transform:scale(.95)}.rc.go{background:var(--amber);border-color:var(--amber);color:var(--night)}
+.rc:active{transform:scale(.95)}.rc.on{background:var(--amber);border-color:var(--amber);color:var(--night);box-shadow:0 0 0 3px rgba(255,182,39,.35),0 0 22px rgba(255,182,39,.75)}
 body.touch .db kbd,body.touch .rc kbd{display:none}
-@media (max-height:480px) and (orientation:landscape){#sb{transform:scale(.7);transform-origin:left top}body.touch #chips{bottom:68px;width:60vw}#btnSwing,#btnThrow{width:88px;height:88px;bottom:76px}#btnStrong{width:64px;height:64px;bottom:76px}}
+@media (max-height:480px) and (orientation:landscape){#sb{transform:scale(.7);transform-origin:left top}body.touch #chips{bottom:68px;width:60vw}#btnSwing,#btnThrow{width:88px;height:88px;bottom:76px}#btnStrong{width:64px;height:64px;bottom:76px}#btnBunt{width:64px;height:64px;bottom:76px;left:92px}}
 /* ---- 中央の大きな文字 ---- */
 #banner{position:absolute;left:0;right:0;top:30%;text-align:center;white-space:pre-line;pointer-events:none;font-family:var(--disp);font-weight:900;letter-spacing:.04em;font-size:clamp(30px,7vw,72px);line-height:1.15;color:var(--ink);-webkit-text-stroke:.14em var(--night);paint-order:stroke fill;opacity:0}
 #banner.on{animation:ban var(--d,1.1s) cubic-bezier(.23,1,.32,1) both}
@@ -122,11 +126,12 @@ body.touch .db kbd,body.touch .rc kbd{display:none}
   <div id="keysPit" class="keys hide"><span><kbd>マウス</kbd>コース</span><span><kbd>クリック</kbd>投げる → 輪が重なる瞬間にもう一度</span></div>
   <div id="chips" class="hide"></div>
   <button id="btnStrong" class="rbtn hide" data-act="strong">強振</button>
+  <button id="btnBunt" class="rbtn hide" data-act="bunt">バント</button>
   <button id="btnSwing" class="rbtn hide" data-down="swing">振る</button>
   <button id="btnThrow" class="rbtn hide" data-down="throw">投げる</button>
   <button id="btnFF" class="rbtn hide" data-act="ff" aria-label="早送り">▶▶</button>
   <div id="dia" class="hide"><button class="db b2" data-down="t2"><kbd>W</kbd>二</button><button class="db b3" data-down="t3"><kbd>A</kbd>三</button><button class="db b1" data-down="t1"><kbd>D</kbd>一</button><button class="db b0" data-down="t0"><kbd>S</kbd>本</button></div>
-  <div id="runCtl" class="hide"><button class="rc" data-down="stop"><kbd>S</kbd>止まる</button><button class="rc go" data-down="go"><kbd>W</kbd>走る</button></div>
+  <div id="runCtl" class="hide"><button class="rc" data-down="stop"><kbd>S</kbd>止まる</button><button class="rc" data-down="go"><kbd>W</kbd>走る</button></div>
   <button id="btnPause" data-act="pause" aria-label="一時停止">II</button>
 </div>
 <div id="banner"></div>

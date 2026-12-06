@@ -11,15 +11,16 @@
     const maxV = pitcher.velo * (1 - 0.07 * tired) + (o.veloBonus || 0);
     const pw = clamp(power, 0, 1);
     let kmh = maxV * P.sp * (0.80 + 0.20 * pw);
-    const lv = type === 'ST' ? 3 : (pitcher.pitches[type] || 1);
-    let amt = (0.45 + 0.11 * lv) * (o.breakMul || 1);
-    let sigma = (0.20 - pitcher.control * 0.0015) * (1 + 0.6 * tired) * (o.ctrlMul || 1);
+    const lv = type === 'ST' ? 3 : (pitcher.pitches[type] || 1), best = BB.bestOf(pitcher) === type;
+    if (best && type === 'ST') kmh += 2.5;
+    let amt = (0.45 + 0.11 * lv) * (o.breakMul || 1) * (best ? 1.18 : 1);
+    let sigma = (0.20 - pitcher.control * 0.0015) * (1 + 0.6 * tired) * (o.ctrlMul || 1) * (best ? 0.85 : 1);
     if (pw > 0.93) sigma *= 0.8;
     let ax = aim.x, ay = aim.y, miss = false;
     if (o.over) { miss = true; ax = lerp(ax, 0, 0.65); ay = lerp(ay, 0.82, 0.65); amt *= 0.55; sigma *= 1.5; kmh *= 0.97; }
     const cross = { x: clamp(ax + gauss() * sigma, -0.95, 0.95), y: clamp(ay + gauss() * sigma * 0.9, -0.05, 1.9) };
     let bx = P.bx * h * amt, by = P.by * amt;
-    if (type === 'ST') { bx = 0; by = 0.04 + clamp((kmh - 128) / 30, 0, 1) * 0.09; }
+    if (type === 'ST') { bx = 0; by = 0.04 + clamp((kmh - 128) / 30, 0, 1) * 0.09 + (best ? 0.03 : 0); }
     const T = (C.REL_Z - C.PLATE_Z) / (kmh / 3.6) * C.TIME_SCALE;
     const Z = C.ZONE, m = 0.04;
     const inZone = cross.x >= Z.x0 - m && cross.x <= Z.x1 + m && cross.y >= Z.y0 - m && cross.y <= Z.y1 + m;
@@ -32,6 +33,19 @@
 
   // ---- 打撃 ----
   BB.cursorRadius = function (batter, strong, mul) { const rx = (0.094 + batter.meet * 0.0009) * (strong ? 0.6 : 1) * (mul || 1); return { rx, ry: rx * 0.64 }; };
+  // バント: 振らずにバットを出して当てる。タイミングは要らず、当てる位置で転がり方が決まる
+  BB.buntResult = function (batter, pitch, at, o) {
+    o = o || {}; const r = BB.cursorRadius(batter, false, o.meetMul), rx = r.rx * 1.3, ry = r.ry * 1.15;
+    const dx = at.x - pitch.cross.x, dy = at.y - pitch.cross.y, n = Math.hypot(dx / rx, dy / ry);
+    if (n > 1.15) return { kind: 'miss', dt: 0, n, bunt: true };
+    const q = clamp(1 - n, 0, 1), under = -dy / ry; // under>0: バットが球の下に入った
+    let la = under > 0.55 ? rr(32, 62) : -16 + under * 20 + gauss() * 4, phi = dx / rx * -30 + gauss() * (9 + 9 * (1 - q)) + (o.aim || 0);
+    if (n > 0.8 && rnd() < 0.6) phi = (rnd() < 0.5 ? -1 : 1) * rr(50, 80);
+    const ev = clamp(24 + (1 - q) * 20 + (pitch.kmh - 130) * 0.06 + gauss() * 2.5, 18, 56);
+    return { kind: Math.abs(phi) > 45 ? 'foul' : 'inplay', ev, la: clamp(la, -38, 70), phi, just: false, dt: 0, n, q: 0.25, strong: false, bunt: true };
+  };
+  // CPU がバントを選ぶ場面: 無死で走者が一塁か二塁にいて、打力の低い打者
+  BB.cpuBunts = function (batter, ctx) { const b = ctx.bases || []; if (ctx.outs !== 0 || ctx.strikes >= 2 || !(b[0] || b[1]) || b[2]) return false; const w = (batter.meet + batter.power) / 2; return rnd() < clamp((46 - w) / 40, 0, 0.5); };
   BB.swingResult = function (batter, pitch, sw, o) {
     o = o || {};
     const dt = (sw.t + C.SWING_LEAD) - pitch.T, adt = Math.abs(dt);
@@ -154,13 +168,13 @@
       let tr = this.caught ? 0.95 - it.f.field * 0.0035 : 0.75 - it.f.field * 0.0035 + (isOF(it.f.slot) ? 0.2 : 0);
       if (!this.caught && !isOF(it.f.slot) && rnd() < 0.05 - it.f.field * 0.00045) { this.fumble = true; tr += 1.3; }
       if (dropped && this.miss.slot === it.f.slot) tr += 0.2;
-      const tReady = this.tReady = it.t + tr;
+      const tReady = this.tReady = it.t + tr + (con.bunt ? 0.45 : 0); // バントは前に出て拾うぶん、投げるまでが遅い
       // 走者
       const half = !grounder && outs0 < 2 && !this.caught;
       for (let b = 3; b >= 1; b--) {
         const pl = occ[b - 1]; if (!pl) continue; const spd = sp(pl);
         const forced = !this.caught && (b === 1 || (b === 2 && !!occ[0]) || (b === 3 && !!occ[0] && !!occ[1]));
-        this.runners.push({ pl, from: b, pos: 2.5, lead: 2.5, adv: forced ? 1 : 0, min: forced ? 1 : 0, spd, t0: 0.42, state: this.caught ? 'hold' : 'run', forced, cap: half ? 0.42 * C.BASE : null, te: half ? Math.max(0.42, tGo - (0.42 * C.BASE - 2.5) / spd) : 0.42 });
+        this.runners.push({ pl, from: b, pos: 2.5, lead: 2.5, adv: forced ? 1 : 0, min: forced ? 1 : 0, spd, t0: con.bunt ? 0.1 : 0.42, state: this.caught ? 'hold' : 'run', forced, cap: half ? 0.42 * C.BASE : null, te: half ? Math.max(0.42, tGo - (0.42 * C.BASE - 2.5) / spd) : (con.bunt ? 0.1 : 0.42) });
       }
       const B = this.batter = { pl: ctx.batter, from: 0, pos: 0, lead: 0, adv: 1, min: 1, spd: sp(ctx.batter), t0: (ctx.batter.bats === 'L' ? 0.2 : 0.28) + 0.3, state: 'run', forced: !this.caught, isBatter: true }; B.te = B.t0; this.runners.push(B);
       // 走者の既定の判断(自分の走者はあとから「走る」「止まる」で変えられる)
@@ -306,6 +320,7 @@
         res.desc = n >= 4 ? 'ランニングホームラン' : inf ? '内野安打' : n <= 1 ? areaName(fl).replace('線', '') + '前ヒット' : areaName(fl) + (n === 2 ? 'へのツーベース' : 'へのスリーベース');
         if (nOut > 0) res.desc += ' 走者アウト';
       }
+      if (this.con.bunt && res.type === 'groundout' && res.batterOut && res.outs === 1 && res.bases.some((p, i) => p && this.ctx.bases[i] !== p)) { res.sacBunt = true; res.desc = '送りバント成功'; }
       return res;
     }
   }
@@ -341,7 +356,7 @@
   // ---- CPU 投手 ----
   BB.cpuPitch = function (pitcher, ctx) {
     const keys = Object.keys(pitcher.pitches); const w = [{ k: 'ST', w: 4.2 + (ctx.balls - ctx.strikes) * 0.9 }];
-    keys.forEach(k => w.push({ k, w: 0.8 + pitcher.pitches[k] * 0.45 + (ctx.strikes === 2 ? 0.8 : 0) }));
+    keys.forEach(k => w.push({ k, w: 0.8 + pitcher.pitches[k] * 0.45 + (ctx.strikes === 2 ? 0.8 : 0) })); const bk = BB.bestOf(pitcher); w.forEach(e => { if (e.k === bk) e.w += 0.9; });
     let tot = w.reduce((a, b) => a + Math.max(0.2, b.w), 0), x = rnd() * tot, type = 'ST';
     for (const e of w) { x -= Math.max(0.2, e.w); if (x <= 0) { type = e.k; break; } }
     const Z = C.ZONE, P = C.PITCHES[type], h = hs(pitcher);

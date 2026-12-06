@@ -82,9 +82,10 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     sd = sd == null ? 7 : sd; const a = pick(P_ARCH);
     const p = { id: newId(), name: pick(SURNAMES), type: 'P', pos: 'P', hand: rnd() < 0.7 ? 'R' : 'L', bats: 'R', arch: a.name, meet: st(18, 5), power: st(18, 5), speed: st(35, 8), field: st(45, 8), arm: st(60, 6), velo: clamp(Math.round(127 + (m - 40) * 0.44 + a.v + gauss() * 2.5), 118, 163), control: st(m, sd, a.c), stamina: st(m, sd, a.s), pitches: {}, trait: null, pot: ri(14, 60), look: look() };
     p.bats = p.hand;
-    let n = 1 + (m > 46 ? 1 : 0) + (m > 62 ? 1 : 0) + (m > 78 ? 1 : 0) + a.n; if (rnd() < 0.3) n++;
+    let n = 1 + (m > 46 ? 1 : 0) + (m > 62 ? 1 : 0) + (m > 78 ? 1 : 0) + a.n; if (rnd() < 0.3) n++; n = clamp(n, 1, BB.MAX_BREAK);
     const keys = ['SL', 'CT', 'CV', 'FK', 'CH', 'SN', 'SH'];
     for (let i = 0; i < n && keys.length; i++) { const k = keys.splice(Math.floor(rnd() * keys.length), 1)[0]; p.pitches[k] = clamp(Math.round(1 + (m - 30) / 17 + gauss() * 0.8), 1, 5); }
+    const top = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x])[0]; p.best = rnd() < 0.25 || !top ? 'ST' : top; if (p.best !== 'ST') p.pitches[p.best] = Math.max(2, p.pitches[p.best]);
     if (rnd() < 0.36) p.trait = pick(['pinch', 'kkk', 'heavy', 'late']);
     return p;
   };
@@ -152,6 +153,8 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     return s;
   };
   BB.migrate = function (s) {
+    const fix = p => { if (!p || p.type !== 'P' || !p.pitches) return; const ks = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x]); ks.slice(BB.MAX_BREAK).forEach(k => { p.pot = (p.pot || 0) + 1 + p.pitches[k]; delete p.pitches[k]; }); if (p.best !== 'ST' && !p.pitches[p.best]) p.best = BB.bestOf(p); };
+    (s.roster || []).forEach(fix); if (s.market) { (s.market.scouts || []).forEach(x => fix(x.p || x)); (s.market.trades || []).forEach(x => fix(x.p || x)); }
     if (!s.colors) s.colors = BB.TEAM_COLORS[0]; if (s.created == null) s.created = true; if (s.played == null) s.played = (s.wins || 0) + (s.losses || 0);
     if (s.nextMarket == null) s.nextMarket = s.played + 1; if (s.market === undefined) s.market = null; delete s.pending; if (!s.tutorial) s.tutorial = { bat: false, pitch: false }; return s;
   };
@@ -211,6 +214,11 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     if (key === 'velo') { const v = p.velo; return Math.round(18 + Math.pow(Math.max(0, v - 120), 1.55) * 0.9); }
     const v = p[key]; return Math.round(5 + Math.pow(v / 10, 2) * 1.25);
   };
+  // 球種: ストレートと変化球3つまで(合わせて4つ)。覚えられる変化球と得意な球は投手ごとに違う
+  BB.MAX_BREAK = 3;
+  const hashId = p => { const s = String(p.fid || p.id || p.name || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  BB.bestOf = function (p) { if (p.best === 'ST' || (p.best && p.pitches[p.best])) return p.best; const ks = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x]); return !ks.length || hashId(p) % 4 === 0 ? 'ST' : ks[0]; };
+  BB.pitchPool = function (p) { const own = Object.keys(p.pitches), rest = ['SL', 'CT', 'CV', 'FK', 'CH', 'SN', 'SH'].filter(k => !p.pitches[k]); let h = hashId(p) || 1; const out = own.slice(); while (out.length < 5 && rest.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; out.push(rest.splice((h >>> 8) % rest.length, 1)[0]); } return out; };
   BB.pitchCost = function (p, k) { const lv = p.pitches[k] || 0; return lv === 0 ? 120 + Object.keys(p.pitches).length * 90 : 50 + lv * 55; };
   BB.releaseValue = p => Math.round(10 + Math.pow(BB.overall(p) / 10, 2) * 2);
 })();
