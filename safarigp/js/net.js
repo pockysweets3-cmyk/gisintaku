@@ -9,7 +9,7 @@ const PEER_URLS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https:/
 
 const inRace = () => G.mode === 'count' || G.mode === 'race' || G.mode === 'result';
 const NET = {
-  on: false, host: false, me: 0, code: '', mem: [], phase: 'lobby', tr: null, cnt: 0, acc: 0, keys: {}, seen: {}, pg: 0,
+  on: false, host: false, me: 0, code: '', mem: [], phase: 'lobby', tr: null, cnt: 0, acc: 0, keys: {}, seen: {}, pg: 0, lat: 0.05, rtts: [], rk: null,
   uid() { return (this.me + 1) * 100000 + ++this.cnt; },
   ev(e) { if (!this.on || !this.tr) return; if (this.host) this.tr.all({ t: 'ev', e }); else this.tr.to('host', { t: 'ev', e }); },
   mock() { return /[?&]net=bc/.test(location.search); },
@@ -65,6 +65,7 @@ const NET = {
       if (m.t === 'pk') { mm.animal = this.freeAnimal(m.a | 0, mm.id); this.room(); }
       else if (m.t === 'st') { const r = G.racers.find((q) => q.owner === mm.id); if (r && !r.local && m.r) applySnap(r, m.r, m.T); }
       else if (m.t === 'ev') { if (inRace()) handleEv(m.e); this.tr.all({ t: 'ev', e: m.e }, key); }
+      else if (m.t === 'pg' && m.c) this.tr.to(key, { t: 'pp', c: m.c });
     } else {
       if (m.t === 'hi') { clearTimeout(this.joinT); this.me = m.me; this.on = true; const cb = this.joinCb; this.joinCb = null; if (cb) cb(null); }
       else if (m.t === 'no') { if (this.on) return this.onLeave('host'); const cb = this.joinCb; this.joinCb = null; this.close(); if (cb) cb(m.why); }
@@ -73,13 +74,15 @@ const NET = {
       else if (m.t === 'go') { this.phase = 'race'; UI.startNet(m.seed, m.ro); }
       else if (m.t === 'lb') { this.phase = 'lobby'; UI.leaveRace(); }
       else if (m.t === 'sn') this.onSnap(m);
+      else if (m.t === 'pp') { const rtt = (performance.now() - m.c) / 1000; if (rtt > 0 && rtt < 3) { this.rtts.push(rtt); if (this.rtts.length > 8) this.rtts.shift(); this.lat = Math.min(...this.rtts) / 2; } } // 片道の遅れ = いちばん速かった往復の半分
       else if (m.t === 'ev') { if (inRace() && this.phase === 'race') handleEv(m.e); }
     }
   },
   onSnap(m) {
     if (G.mode !== 'count' && G.mode !== 'race' && G.mode !== 'result') return;
     if (G.mode === 'count') { if (m.md === 1) G.cd = Math.min(G.cd, 0.001); else if (Math.abs(G.cd - m.cd) > 0.08) G.cd = m.cd; }
-    else if (m.md === 1 && Math.abs(G.raceT - m.T) > 0.12) G.raceT = m.T; // 時計を合わせる(竜巻や潮吹きの周期がそろう)
+    else if (m.md === 1) { const d = m.T + this.lat - G.raceT; if (Math.abs(d) > 0.3) G.raceT += d; else if (Math.abs(d) > 0.01) G.raceT += d * 0.3; } // 時計をホストに合わせる。全員のゴール時刻と位置の見積もりが同じ物差しになる
+    if (m.rk) this.rk = { o: m.rk, t: G.t };
     for (const a of m.r) { const r = G.racers.find((q) => q.id === a[0]); if (r && !r.local) applySnap(r, a, m.T); }
   },
 
@@ -98,12 +101,13 @@ const NET = {
     this.pg += dt; if (this.pg > 2) { // 生存確認。9秒音沙汰がなければ切れたとみなす
       this.pg = 0; const now = performance.now();
       if (this.host) { this.tr.all({ t: 'pg' }); for (const key in this.keys) if (now - (this.seen[key] || now) > 9000) { this.tr.to(key, { t: 'no', why: 'lost' }); this.onLeave(key); } }
-      else { this.tr.to('host', { t: 'pg' }); if (now - (this.seen.host || now) > 9000) { this.onLeave('host'); return; } }
+      else { this.tr.to('host', { t: 'pg', c: now }); if (now - (this.seen.host || now) > 9000) { this.onLeave('host'); return; } }
     }
     this.acc += dt; if (this.acc < 0.05) return; this.acc = 0;
     if (G.mode !== 'count' && G.mode !== 'race' && G.mode !== 'result') return;
     const md = G.mode === 'count' ? 0 : 1, T = +G.raceT.toFixed(3);
-    if (this.host) { for (const key in this.keys) { const id = this.keys[key].id; this.tr.to(key, { t: 'sn', T, cd: +G.cd.toFixed(3), md, r: G.racers.filter((r) => r.owner !== id).map(packR) }); } }
+    const rk = this.host ? G.racers.slice().sort((a, b) => a.rank - b.rank).map((r) => r.id) : null; // 順位はホストが決めて配る
+    if (this.host) { for (const key in this.keys) { const id = this.keys[key].id; this.tr.to(key, { t: 'sn', T, cd: +G.cd.toFixed(3), md, rk, r: G.racers.filter((r) => r.owner !== id).map(packR) }); } }
     else if (G.player) this.tr.to('host', { t: 'st', T, r: packR(G.player) });
   },
 };
@@ -139,7 +143,7 @@ function applySnap(r, a, T) {
 function ghostUpdate(r, dt) {
   const n = r.net;
   if (n && n.recv !== undefined) {
-    const e = Math.min(0.25, G.t - n.recv), k = Math.min(1, 14 * dt);
+    const e = G.mode === 'race' || G.mode === 'result' ? clamp(G.raceT - n.T, 0, 0.6) : Math.min(0.25, G.t - n.recv), k = Math.min(1, 14 * dt);
     const go = (key, target, snapAt) => { r[key] = Math.abs(target - r[key]) > snapAt ? target : r[key] + (target - r[key]) * k; };
     go('s', n.s + n.vs * e, 30); go('x', n.x + n.vx * e, 9); go('y', n.y + n.vy * e, 16); go('rs', n.rs + n.vrs * e, 30); go('rx', n.rx + n.vrx * e, 9); go('ry', Math.max(0, n.ry + n.vry * e), 16);
   }
@@ -211,7 +215,7 @@ function mockTransport(code, host, h) {
     h.msg(host ? d.from : 'host', d.m);
   };
   return {
-    to(key, m) { ch.postMessage({ from: me, to: key, m }); },
+    to(key, m) { const lag = +(new URLSearchParams(location.search).get('lag') || 0); if (lag) setTimeout(() => ch.postMessage({ from: me, to: key, m }), lag * (0.8 + Math.random() * 0.4)); else ch.postMessage({ from: me, to: key, m }); }, /* ?lag=ミリ秒 で回線の遅れをまねる(試験用) */
     all(m, except) { for (const k in known) if (k !== except) this.to(k, m); },
     close() { for (const k in known) ch.postMessage({ from: me, to: k, bye: 1 }); if (!host) ch.postMessage({ from: me, to: 'host', bye: 1 }); setTimeout(() => ch.close(), 50); },
   };

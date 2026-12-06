@@ -317,8 +317,10 @@ function updRide(r, dt) {
   const dEdge = c.drift && !r.driftPrev; r.driftPrev = c.drift;
   if (dEdge && grounded && r.v > TUNE.driftMin && r.spinT <= 0 && !(r.ab && (r.ab.k === 'mach' || r.ab.k === 'charge' || r.ab.k === 'shell'))) {
     r.air = true; r.vy = 4.4; r.onRamp = null;
-    if (Math.abs(c.steer) > 0.15) { r.drift.on = true; r.drift.dir = Math.sign(c.steer); r.drift.charge = 0; r.drift.lvl = 0; }
+    if (Math.abs(c.steer) > 0.15) { r.drift.on = true; r.drift.dir = Math.sign(c.steer); r.drift.charge = 0; r.drift.lvl = 0; r.drift.t = 0; } else r.drift.pend = 0.6;
   }
+  if (r.drift.pend > 0) { r.drift.pend -= dt; if (!c.drift) r.drift.pend = 0; else if (Math.abs(c.steer) > 0.25) { r.drift.pend = 0; r.drift.on = true; r.drift.dir = Math.sign(c.steer); r.drift.charge = 0; r.drift.lvl = 0; r.drift.t = 0; } }
+  if (r.drift.on) { r.drift.t = (r.drift.t || 0) + dt; if (r.drift.t < 0.3 && c.steer * r.drift.dir < -0.5) { r.drift.dir = -r.drift.dir; r.drift.t = 0.3; } }
   if (r.drift.on) {
     if (!c.drift || r.v < 10) {
       const lv = r.drift.lvl; r.drift.on = false;
@@ -527,7 +529,13 @@ const FXD = {
 
 function rankAll() {
   for (const r of G.racers) r.prog = r.fin ? 1e6 - r.finT : ridS(r);
-  const o = G.racers.slice().sort((a, b) => b.prog - a.prog); o.forEach((r, i) => (r.rank = i + 1));
+  let o = G.racers.slice().sort((a, b) => b.prog - a.prog || a.id - b.id);
+  const rk = NET.on && !NET.host && NET.rk && G.t - NET.rk.t < 1.5 ? NET.rk.o : null;
+  if (rk) { // マルチの参加者: ゴールした人はゴール時刻の順、走っている人はホストが決めた順にする(全員の画面で同じ順位になる)
+    const pos = (r) => { const i = rk.indexOf(r.id); return i < 0 ? 99 : i; };
+    o = G.racers.filter((r) => r.fin).sort((a, b) => a.finT - b.finT || a.id - b.id).concat(G.racers.filter((r) => !r.fin).sort((a, b) => pos(a) - pos(b)));
+  }
+  o.forEach((r, i) => (r.rank = i + 1));
 }
 
 /* ---------- 1ステップ ---------- */

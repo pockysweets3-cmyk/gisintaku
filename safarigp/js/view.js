@@ -289,6 +289,7 @@ function bindInput() {
   tap('drift', (e) => { G.keys.drift = true; try { dr.setPointerCapture(e.pointerId); } catch (_) {} });
   dr.addEventListener('pointerup', drOff); dr.addEventListener('pointercancel', drOff); dr.addEventListener('lostpointercapture', drOff);
   document.addEventListener('contextmenu', (e) => e.preventDefault());
+  for (const ev of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(ev, (e) => e.preventDefault(), { passive: false }); // iPhoneで2本指を拡大の操作と取られて指の入力が切れないようにする
 }
 /* 全画面と、ホーム画面に追加 */
 const STANDALONE = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches || navigator.standalone === true;
