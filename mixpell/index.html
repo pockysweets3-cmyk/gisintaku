@@ -50,8 +50,21 @@ svg.ic{width:1em;height:1em;vertical-align:-0.12em;fill:none;stroke:currentColor
 #cross.full::before{background:#fff;inset:-15px;filter:drop-shadow(0 0 6px #ffd93b);animation:chfull .35s ease-in-out infinite alternate}
 @keyframes chfull{to{transform:scale(1.12)}}
 @media (prefers-reduced-motion:reduce){#cross.full::before{animation:none}}
-.ob{position:absolute;width:64px;height:10px;margin-left:-32px;border:2px solid var(--ink);border-radius:9px;background:#fff;overflow:hidden}
-.ob i{display:block;height:100%;background:var(--c)}
+.ob{position:absolute;width:64px;height:10px;margin-left:-32px;border:2px solid var(--ink);border-radius:9px;background:#fff}
+.ob[data-n]::before{content:attr(data-n);position:absolute;left:50%;bottom:11px;translate:-50% 0;white-space:nowrap;font:900 13px/1 "Zen Maru Gothic",sans-serif;color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill}
+.ob.mk{border-color:#ff5a2a;box-shadow:0 0 0 2px #ff5a2a}
+.ob.mk::after,#seen::before{content:"";position:absolute;width:18px;height:10px;border:3px solid var(--ink);border-radius:60% 60% 60% 60% / 100% 100% 100% 100%;background:radial-gradient(circle,var(--ink) 0 2.5px,#ffd93b 3px)}
+.ob.mk::after{left:-28px;top:-4px}
+#seen{position:absolute;left:50%;top:calc(50% + 30px);width:24px;height:16px;margin-left:-12px}
+#seen[hidden]{display:none}
+#seen::before{left:0;top:0}
+#seen.hurt::before{background:radial-gradient(circle,var(--ink) 0 2.5px,#ff5a2a 3px);animation:seen .5s ease-in-out infinite alternate}
+@keyframes seen{to{scale:1.35}}
+.nm{font:900 13px/1 "Zen Maru Gothic",sans-serif;white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+.chip .nm{max-width:5em;color:var(--ink)}
+#hp.gain{box-shadow:0 0 0 4px #8fd85a}
+body.touch #lbJoin{flex-wrap:wrap;justify-content:center}
+.ob i{display:block;height:100%;background:var(--c);border-radius:6px}
 #bl{position:absolute;left:22px;bottom:22px;display:flex;flex-direction:column;gap:8px;width:min(330px,34vw)}
 .bar{height:22px;border:3px solid var(--ink);border-radius:12px;background:#fff;box-shadow:0 4px 0 var(--ink);overflow:hidden;position:relative}
 .bar i{display:block;height:100%;width:100%;transition:width .08s linear}
@@ -189,7 +202,8 @@ h1 span:nth-child(1){color:var(--fire)} h1 span:nth-child(3){color:var(--ice)} h
 /* マルチプレイの部屋(第17版) */
 #lobby{background:linear-gradient(180deg,rgba(43,33,53,.05) 0%,rgba(43,33,53,.34) 100%);gap:16px}
 #lbJoin{display:flex;align-items:center;gap:10px;padding:10px 12px}
-#lbCode{width:230px;height:52px;padding:0 16px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:900 24px/1 "Zen Maru Gothic",sans-serif;color:var(--ink);letter-spacing:.12em;text-align:center;outline:none}
+#lbCode,#lbName{width:230px;height:52px;padding:0 16px;border:3px solid var(--ink);border-radius:12px;background:#fff;font:900 24px/1 "Zen Maru Gothic",sans-serif;color:var(--ink);letter-spacing:.12em;text-align:center;outline:none}
+#lbName{width:8.5em;letter-spacing:0;font-size:18px}
 #lbCode:focus{box-shadow:0 0 0 4px var(--bolt)}
 #lbSeats{display:flex;flex-direction:column;gap:10px}
 .seat{display:flex;align-items:center;gap:9px;min-width:340px;height:54px;padding:0 18px 0 12px;font:900 17px/1 "Zen Maru Gothic",sans-serif;color:var(--ink);border-radius:14px}
@@ -255,6 +269,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--fire)}
   <div id="netwait" class="tab" hidden></div>
   <div id="feed"></div>
   <div id="cross"></div>
+  <div id="seen" hidden></div>
   <div id="nums"></div>
   <div id="center"></div>
   <div id="bl">
@@ -292,7 +307,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--fire)}
 </div>
 
 <div id="lobby" class="screen" hidden>
-  <div id="lbJoin" class="tab"><input id="lbCode" maxlength="16" placeholder="合言葉" autocomplete="off" spellcheck="false"><button id="lbGo" class="btn tab">入る</button></div>
+  <div id="lbJoin" class="tab"><input id="lbName" maxlength="10" placeholder="名前" autocomplete="off" spellcheck="false"><input id="lbCode" maxlength="16" placeholder="合言葉" autocomplete="off" spellcheck="false"><button id="lbGo" class="btn tab">入る</button></div>
   <div id="lbSeats"></div>
   <div id="lbNote" class="tab" hidden></div>
   <div id="go2"><button id="lbStart" class="btn go tab">はじめる</button><button id="lbBack" class="btn tab">もどる</button></div>

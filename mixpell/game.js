@@ -1,5 +1,6 @@
 // game.js — 入力・カメラ・手応え・HUD・画面遷移。
 import * as THREE from 'three';
+import { cleanName } from './net.js';
 import { losBlocked, C, SPELLS, PROP, NUM_EL, createMatch, step, neutralInput, autopilotInput, grabTarget, groundAt, skillsOf, staffNear, ultOf, DEFAULT_ELS, POW, ATK_KEYS, MOVE_KEYS, SPC_KEYS, SPELL_KEYS } from './logic.js';
 import { createView, ELCOL, SPELL_COL, MAGE_COL, IMP_COL } from './view.js';
 import { createAudio } from './audio.js';
@@ -98,7 +99,7 @@ const icon = (k) => `<svg class="ic" viewBox="0 0 24 24">${ICON[k] || ICON[k[1] 
 const audio = createAudio();
 const canvas = $('c');
 const view = createView(THREE, canvas, C, SPELLS, PROP, groundAt);
-const opt = { shake: 1, lessFlash: false, diff: 'normal', fx: true, full: false, els: DEFAULT_ELS.slice() };
+const opt = { shake: 1, lessFlash: false, diff: 'normal', fx: true, full: false, name: '', els: DEFAULT_ELS.slice() };
 const FORCE_ELS = (() => { const m = location.hash.match(/els=?([1-9a])([1-9a])([1-9a])?/), n = (c) => (c === 'a' ? 10 : +c); return m ? [n(m[1]), n(m[2]), n(m[3] || m[1])] : null; })(); // 確認用: #els=685 でこの回だけ属性を指定(攻撃・移動・特殊)
 // 操作の印: 左クリック・右クリック・Space
 const BADGE = { a: '<i class="ms l"></i>', s: '<i class="ms r"></i>', m: '<kbd>Shift</kbd>', u: '<kbd>Q</kbd>' };
@@ -168,7 +169,7 @@ document.addEventListener('pointerlockchange', () => {
   if (!cam.locked && scene === 'play' && !paused && everLocked && !AUTO) setPaused(true);
   if (cam.locked) everLocked = true;
 });
-let everLocked = false, assistT = 0; const obSeen = {};
+let everLocked = false, assistT = 0, names = []; const obSeen = {};
 
 // ---- タッチ操作 ----
 if (TOUCH) {
@@ -363,6 +364,7 @@ let netKind = '', netStage = '', netPeers = 0, netWarn = '';
 function buildLobby() {
   $('mpBtn').addEventListener('click', openLobby);
   $('lbGo').addEventListener('click', joinRoom);
+  $('lbName').value = cleanName(opt.name); $('lbName').addEventListener('input', () => { opt.name = cleanName($('lbName').value); saveOpt(); if (net) net.setName(opt.name); drawLobby(); }); // マルチプレイで出る名前(10文字まで)
   $('lbBack').addEventListener('click', toTitle);
   $('lbStart').addEventListener('click', () => { if (net && net.isHost()) { audio.play('ui_ok'); net.start(opt.diff); } });
   setInterval(() => { if (net && net.state === 'lobby') net.poll(0, false); }, 300); // 画面が隠れていても、部屋にいることを伝え続ける
@@ -379,7 +381,7 @@ function openLobby() {
   show('title', false); show('result', false); show('hud', false); show('pause', false); show('lobby', true); $('netwait').hidden = true;
   if (!demo || demo.phase === 'matchEnd') newDemo(); else { view.onEvent({ t: 'round' }, demo); snapPrev(demo); }
   audio.music('title');
-  if (net) net.setEls(opt.els);
+  if (net) { net.setEls(opt.els); net.setName(opt.name); }
   else { const m = hash.match(/room-([a-z0-9]{1,16})/i); if (m) { $('lbCode').value = m[1]; joinRoom(); } } // 確認用: #room-1234 で、その部屋に直接入る
   drawLobby();
 }
@@ -406,7 +408,7 @@ function connect(code, kind) {
     onDesync: () => { netMsg = '試合の内容がずれました。部屋に戻ってやり直してください'; },
     onMismatch: () => { netMsg = '相手と版が違います。両方のページを読み込み直してください'; drawLobby(); },
   });
-  net.tp = tp; net.setEls(opt.els); drawLobby();
+  net.tp = tp; net.setEls(opt.els); net.setName(opt.name); drawLobby();
 }
 function feedNote(seat) { const d = document.createElement('div'); d.className = 'fd tab'; d.innerHTML = `<i class="hat" style="background:${hex(MAGE_COL[seat])}"></i>CPUに交代`; $('feed').prepend(d); setTimeout(() => d.remove(), 4000); }
 function drawLobby() {
@@ -415,7 +417,7 @@ function drawLobby() {
   $('lbSeats').innerHTML = on ? [0, 1, 2, 3].map((i) => {
     const id = ids[i]; if (!id) return `<div class="seat tab cpu" style="--c:${hex(MAGE_COL[i])}"><i class="hat"></i>CPU</div>`;
     const sk = skillsOf(...net.peerEls(id));
-    return `<div class="seat tab${id === net.id ? ' me' : ''}" style="--c:${hex(MAGE_COL[i])}"><i class="hat"></i>${[sk.atk, sk.mov, sk.spc].map((k) => `<span class="si" style="background:${hex(SPELL_COL[k])}">${icon(k)}</span>`).join('')}${ultOf(net.peerEls(id)).name}${i === 0 ? '<span class="ho">進行役</span>' : ''}</div>`;
+    return `<div class="seat tab${id === net.id ? ' me' : ''}" style="--c:${hex(MAGE_COL[i])}"><i class="hat"></i>${net.peerName(id) ? `<b class="nm">${net.peerName(id)}</b>` : ''}${[sk.atk, sk.mov, sk.spc].map((k) => `<span class="si" style="background:${hex(SPELL_COL[k])}">${icon(k)}</span>`).join('')}${ultOf(net.peerEls(id)).name}${i === 0 ? '<span class="ho">進行役</span>' : ''}</div>`;
   }).join('') : '';
   const busy = on && net.busy(), full = on && !ids.includes(net.id);
   $('lbStart').hidden = !on; $('lbStart').disabled = !host || busy; $('lbStart').textContent = host ? 'はじめる' : '進行役を待っています';
@@ -428,7 +430,7 @@ function drawLobby() {
   $('lbNote').hidden = !note; $('lbNote').textContent = note;
 }
 function startNetMatch(c, seat) {
-  ME = seat; menu = false; netMsg = ''; touchReset();
+  ME = seat; menu = false; netMsg = ''; touchReset(); names = (c.names || []).map(cleanName);
   state = createMatch({ seed: c.seed, difficulty: c.diff, humans: c.seats.map((_, i) => i), els: Object.fromEntries(c.els.map((e, i) => [i, e])) });
   runner = createRunner(net, C.DT);
   buildMatchHud(state);
@@ -605,6 +607,7 @@ function bookCamera(camera) {
 }
 function newDemo() { demo = createMatch({ seed: (Math.random() * 1e9) | 0, difficulty: 'normal', humans: [] }); view.onEvent({ t: 'round' }, demo); snapPrev(demo); }
 function startMatch() {
+  names = [];
   touchReset(); if (window.__goFull) window.__goFull();
   if (net) { net.leave(); net = null; runner = null; } ME = 0; menu = false;
   audio.init();
@@ -622,7 +625,8 @@ function startMatch() {
 function buildMatchHud(s) {
   const me = s.ents[ME]; for (let i = 0; i < 4; i++) $('ob' + i).hidden = true;
   $('slots').innerHTML = `<div class="sl" id="sl_u"><span class="si">${icon('UL')}</span><i class="cdv"></i>${BADGE.u}</div>` + [['a', me.atk], ['m', me.mov], ['s', me.spc]].map(([slot, k]) => `<div class="sl" id="sl_${slot}" style="--sc:${hex(SPELL_COL[k])}"><span class="si">${icon(k)}</span><i class="cdv"></i>${BADGE[slot]}</div>`).join('');
-  $('top').innerHTML = s.ents.map((e) => `<div class="chip tab${e.id === ME ? ' me' : ''}" id="chip${e.id}" style="--c:${hex(MAGE_COL[e.id])}"><i class="hat"></i><div class="col"><div class="mini"><i></i></div><div class="lo">${[e.atk, e.mov, e.spc].map((k) => `<span style="background:${hex(SPELL_COL[k])}">${icon(k)}</span>`).join('')}</div></div><i class="pip"></i><i class="pip"></i></div>`).join('');
+  $('top').innerHTML = s.ents.map((e) => `<div class="chip tab${e.id === ME ? ' me' : ''}" id="chip${e.id}" style="--c:${hex(MAGE_COL[e.id])}"><i class="hat"></i><div class="col"><div class="mini"><i></i></div><div class="lo">${[e.atk, e.mov, e.spc].map((k) => `<span style="background:${hex(SPELL_COL[k])}">${icon(k)}</span>`).join('')}</div>${names[e.id] ? `<b class="nm">${names[e.id]}</b>` : ''}</div><i class="pip"></i><i class="pip"></i></div>`).join('');
+  for (const e of s.ents) { const ob = $('ob' + e.id); if (names[e.id]) ob.dataset.n = names[e.id]; else delete ob.dataset.n; }
   lastHold = false;
 }
 function setPaused(p) {
@@ -698,13 +702,15 @@ function drawHud(s, dt) {
     if (!e.alive) { ob.hidden = true; continue; }
     view.project(e.x, 3.25 + e.y, e.z, pj);
     { const seen = pj.vis && (!me.alive || !losBlocked(s, cam.cx, cam.cz, e.x, e.z, cam.cy - 1.3, e.y + 0.6)); obSeen[e.id] = seen ? 0.2 : Math.max(0, (obSeen[e.id] || 0) - dt); } // 壁や建物の向こうにいる相手の体力バーは出さない(ちらつき止めに0.2秒だけ残す)
-    ob.hidden = !pj.vis || !(obSeen[e.id] > 0); ob.style.left = (pj.x * 100) + '%'; ob.style.top = (pj.y * 100) + '%';
+    ob.classList.toggle('mk', !!e.marked);
+    ob.hidden = !pj.vis || !(obSeen[e.id] > 0 || e.marked); ob.style.left = (pj.x * 100) + '%'; ob.style.top = (pj.y * 100) + '%';
     ob.firstElementChild.style.width = clamp(e.hp / C.HP * 100, 0, 100) + '%';
   }
   vig = Math.max(0, vig - dt * 2.2); $('vig').style.opacity = vig * (opt.lessFlash ? 0.35 : 1);
   if (manaNo > 0) { manaNo -= dt; if (manaNo <= 0) $('mp').classList.remove('no'); }
   { const me0 = s.ents[ME], edge = s.safeR - Math.hypot(me0.x, me0.z); show('warn', s.phase === 'fight' && me0.alive && (me0.outT > 0 || (s.fightT > C.SHRINK_START && edge < 5))); } // 自分が範囲の外にいるか、縮む縁がすぐそば(5m)まで来た時だけ(第25版: 縮んでいる間ずっと出すのをやめた)
   show('cross', me.alive); show('spell', me.alive);
+  { const sn = $('seen'); sn.hidden = !(me.alive && me.marked && s.phase === 'fight'); sn.classList.toggle('hurt', me.idleT > C.IDLE_HURT); } // 自分の居場所がばれている印(戦えば消える)。体力が減り始めたら赤く脈打つ
   if (bannerT > 0 && bannerT < 50) { bannerT -= dt; }
 }
 
@@ -799,6 +805,8 @@ function onEvent(ev) {
     case 'itemUp': audio.play('itemUp', { ...spat(ev.x, ev.z), vol: 0.35 }); break;
     case 'staffDrop': audio.play('impact', { ...spat(ev.x, ev.z), vol: 0.5 }); break;
     case 'beast': buildMatchHud(s); lastHold = null; audio.play(ev.on ? 'thunder' : 'ui_move', spat(ev.x, ev.z)); if (ev.id === ME && ev.on) { trauma(0.6); cam.kick = Math.max(cam.kick, 1.2); } break; // 獣化の始まりと終わり: 技の札を作り直す
+    case 'mark': if (ev.id === ME && ev.on) audio.play('ui_move'); break;
+    case 'killGain': if (ev.id === ME) { audio.play('item_hp', spat(ev.x, ev.z)); $('hp').classList.add('gain'); setTimeout(() => $('hp').classList.remove('gain'), 500); } break;
     case 'round': buildMatchHud(s); show('spec', false); timeScale = 1; faceCenter(); snapPrev(s); banner('ROUND ' + ev.round, true); audio.play('round'); break;
     case 'roundEnd': {
       timeScale = 1; show('spec', false); slowMo(0.25);

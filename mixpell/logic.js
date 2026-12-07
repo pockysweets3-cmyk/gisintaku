@@ -19,7 +19,9 @@ export const C = {
   // 必殺技(第14版): ゲージが満ちたら撃てる。与えたダメージ・受けたダメージ・時間で溜まる。ラウンドをまたいで持ち越す
   ULT_MAX: 100, ULT_DEAL: 0.4, ULT_TAKE: 0.25, ULT_TIME: 0.4, ULT_WIND: 0.6, ULT_GAP: 0.45, ULT_END: 0.5,
   COUNTDOWN: 3.0, ROUND_END: 3.2,
-  SPAWN_R: 35, BEAST_T: 12, IMP_CD: 6, PICK_R: 2.4, // 出発点は門の外。PICK_R: 落ちている杖に手が届く距離
+  SPAWN_R: 35, BEAST_T: 12, IMP_CD: 6,
+  // 戦いを避ける人への対策(第29版): 相手とダメージのやり取りがないまま IDLE_MARK 秒たつと居場所がばれ、IDLE_HURT 秒たつと体力が減り続ける。撃破すると回復する
+  IDLE_GRACE: 12, IDLE_MARK: 15, IDLE_HURT: 25, IDLE_DPS: 3, KILL_HEAL: 30, KILL_MANA: 40, KILL_ULT: 20, PICK_R: 2.4, // 出発点は門の外。PICK_R: 落ちている杖に手が届く距離
   LEVEL_H: 2.6, LEVEL_HP: 80, MAX_PROPS: 48,
   HOLD_TIME: 6, THROW_SPEED: 34, SLAM_SPEED: 11,
   LVL: 2.2, STEP_UP: 0.6, GRAV: 30, // 高台1段の高さ、歩いて上がれる段差、落ちる速さ
@@ -233,7 +235,7 @@ export function createMatch(opt = {}) {
       x: 0, z: 0, y: 0, vy: 0, vx: 0, vz: 0, kx: 0, kz: 0,
       face: 0, aim: 0, aimDist: 12, aimY: null, lockSlope: 0,
       hp: C.HP, mana: C.MANA, alive: true, fallT: 0,
-      slots: [1, 1, 1], ult: 0, ultI: 0, ultKeys: null, ultEls: null, ultBuf: 0, spcCd: 0, lockT: 0, bt: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], beastT: 0, impCd: [0, 0, 0], impUp: [false, false, false], impNext: 0, ogreUp: false, // bt[属性] = その属性の自己強化の残り時間
+      slots: [1, 1, 1], ult: 0, ultI: 0, ultKeys: null, ultEls: null, ultBuf: 0, spcCd: 0, lockT: 0, bt: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], idleT: 0, marked: false, beastT: 0, impCd: [0, 0, 0], impUp: [false, false, false], impNext: 0, ogreUp: false, // bt[属性] = その属性の自己強化の残り時間
       state: 'idle', stT: 0, spell: null, lockAim: null, chT: 0, pow: false, holdA: false, holdB: false,
       dodgeCd: 0, iframe: 0, slowT: 0, stunT: 0,
       dx: 0, dz: 0, lastHitBy: -1, lastHitT: -99, lastSpell: 'FF',
@@ -411,7 +413,7 @@ function startRound(s) {
     e.state = 'idle'; e.stT = 0; e.spell = null; e.lockAim = null; e.chT = 0; e.pow = false;
     e.dodgeCd = 0; e.iframe = 0; e.slowT = 0; e.stunT = 0; e.jumpBuf = 0; e.outT = 0; e.pickCd = 0;
     e.slots = e.els.slice(); Object.assign(e, skillsOf(e.els[0], e.els[1], e.els[2])); // 杖は毎ラウンド、自分のものに戻る
-    e.bt.fill(0); e.beastT = 0; e.impCd.fill(0); e.impUp.fill(false); e.impNext = 0; e.ogreUp = false; e.spcCd = 0; e.lockT = 0; e.ultKeys = null; e.ultBuf = 0; // 必殺技のゲージ(e.ult)は持ち越す
+    e.bt.fill(0); e.idleT = -C.IDLE_GRACE; e.marked = false; e.beastT = 0; // 始まってすぐは相手が遠いので、IDLE_GRACE 秒ぶん猶予をつける e.impCd.fill(0); e.impUp.fill(false); e.impNext = 0; e.ogreUp = false; e.spcCd = 0; e.lockT = 0; e.ultKeys = null; e.ultBuf = 0; // 必殺技のゲージ(e.ult)は持ち越す
     e.lastHitBy = -1; e.lastHitT = -99; e.castBuf = 0; e.dodgeBuf = 0; e.hitFlash = 0; e.held = -1; e.holdT = 0; e.burnT = 0; e.orbitT = 0; e.rootT = 0; e.blindT = 0; e.poisT = 0; e.leechT = 0; e.healAcc = 0;
     e.bot = newBot(s, e.human ? 'hard' : s.diff);
   }
@@ -563,7 +565,7 @@ function hurt(s, tg, by, dmg, dirx, dirz, kb, spell, opt) {
     s.events.push({ t: 'interrupt', id: tg.id });
   }
   if (tg.held >= 0 && heavy && !armor) { const p = release(s, tg); if (p) s.events.push({ t: 'drop', id: tg.id, pid: p.id }); }
-  if (src && src !== tg) src.dmgDealt += dmg;
+  if (src && src !== tg) { src.dmgDealt += dmg; if (dmg > 0) { src.idleT = 0; tg.idleT = 0; } } // 相手とのダメージのやり取り = 戦っている(じわじわ効くダメージは数えない)
   const st = s.stats.spells[spell]; if (st) { st.hits++; st.dmg += dmg; }
   const lethal = tg.hp <= 0;
   s.events.push({ t: 'hit', id: tg.id, by, dmg, spell, x: tg.x, z: tg.z, kb: kb * scale, tier: opt && opt.pow ? opt.tier : SPELLS[spell].tier, lethal, pow: !!(opt && opt.pow), ult: !!(opt && opt.pow && spell[0] !== 'a') });
@@ -580,6 +582,7 @@ function heal(s, e, amt) {
 function kill(s, e, by, how, spell) {
   if (e.beastT > 0) { e.beastT = 0; Object.assign(e, skillsOf(e.slots[0], e.slots[1], e.slots[2])); s.events.push({ t: 'beast', id: e.id, on: false, x: e.x, z: e.z, y: e.y }); }
   if (!e.alive) return;
+  { const k = s.ents[by]; if (k && k !== e && k.alive) { heal(s, k, C.KILL_HEAL); k.mana = Math.min(C.MANA, k.mana + C.KILL_MANA); k.ult = Math.min(C.ULT_MAX, k.ult + C.KILL_ULT); k.idleT = 0; s.events.push({ t: 'killGain', id: k.id, x: k.x, z: k.z, y: k.y }); } } // 撃破のごほうび: 体力・魔力・必殺技のゲージ
   e.alive = false; e.hp = Math.min(e.hp, 0); e.state = 'idle'; e.spell = null; e.pow = false; e.chT = 0;
   release(s, e);
   if (how === 'ring') e.fallT = 1e-4;
@@ -1413,7 +1416,13 @@ function updateEnt(s, e, inp) {
     e.ogreUp = og;
     for (let k = 0; k < 3; k++) { if (e.impUp[k] && !up[k] && s.phase === 'fight') e.impCd[k] = C.IMP_CD; else if (!up[k]) e.impCd[k] = Math.max(0, e.impCd[k] - dt); e.impUp[k] = up[k]; }
   }
-  if (s.phase === 'fight') e.ult = Math.min(C.ULT_MAX, e.ult + C.ULT_TIME * dt);
+  if (s.phase === 'fight') {
+    e.idleT += dt;
+    const mk = e.idleT > C.IDLE_MARK && s.ents.filter((o) => o.alive).length > 1;
+    if (mk !== e.marked) { e.marked = mk; s.events.push({ t: 'mark', id: e.id, on: mk }); }
+    if (!mk) e.ult = Math.min(C.ULT_MAX, e.ult + C.ULT_TIME * dt);                                   // ばれている間は、時間では必殺技がたまらない
+    else if (e.idleT > C.IDLE_HURT && e.hp > 1) { e.hp = Math.max(1, e.hp - C.IDLE_DPS * dt); e.idleHurt = true; } // 体力が減り続ける(1 までは減る。とどめは刺さない)
+  }
   // 杖を拾う: 近くに落ちている杖と、自分の杖を取り替える(自分の杖はその場に残る)
   e.pickCd = Math.max(0, (e.pickCd || 0) - dt);
   if (inp.pick && e.pickCd <= 0 && e.state === 'idle' && e.held < 0 && e.stunT <= 0) {

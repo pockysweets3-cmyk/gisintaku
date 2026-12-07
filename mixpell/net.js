@@ -3,7 +3,7 @@
 // 送るのは自分の入力だけ(1秒に30回、数百バイト)。入力は少し先のコマぶんとして送り、全員ぶんそろったコマから進める。
 // 通信は「届かないことがある・順番が入れ替わることがある」前提: 毎回、直近の入力をまとめて送り直す。
 // 通信の口(transport)は差し替えられる: { id, send(msg), onmsg(msg, from), close() }。
-export const NET_VER = 2, GROUP = 2, WINDOW = 16, MAX_SEATS = 4;
+export const NET_VER = 3, GROUP = 2, WINDOW = 16, MAX_SEATS = 4;
 const HELLO_MS = 400, PEER_TIMEOUT = 3200, DROP_MS = 5000, NONE = -32768;
 
 // ---- 入力を小さな整数の並びにする。自分の入力も必ずこれを通す(全員が同じ値で計算するため) ----
@@ -24,10 +24,13 @@ const okInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 const okInput = (a) => Array.isArray(a) && a.length === 6 && okInt(a[0], 0, 511) && okInt(a[1], -7, 7) && okInt(a[2], -7, 7) && okInt(a[3], -6400, 6400) && okInt(a[4], 0, 800) && (a[5] === NONE || okInt(a[5], -500, 2000));
 const okEls = (e) => Array.isArray(e) && e.length === 3 && e.every((v) => okInt(v, 1, 10)); // 属性は10(第21版で獣・刃を足したのに 8 のままで、獣・刃を選ぶと相手に伝わらなかった)
 const okId = (s) => typeof s === 'string' && s.length > 0 && s.length <= 40;
+export const cleanName = (n) => String(n == null ? '' : n).replace(/[\u0000-\u001f<>&"'`\\]/g, '').trim().slice(0, 10); // 名前: 10文字まで。記号の一部と制御文字は落とす
+const okName = (n) => typeof n === 'string' && n.length <= 10 && cleanName(n) === n;
 function okCfg(c) {
   return c && okInt(c.mid, 0, 2e9) && okInt(c.seed, 0, 0x7fffffff) && ['easy', 'normal', 'hard'].includes(c.diff) && okInt(c.delay, 2, 14)
     && Array.isArray(c.seats) && c.seats.length >= 1 && c.seats.length <= MAX_SEATS && c.seats.every(okId) && new Set(c.seats).size === c.seats.length
-    && Array.isArray(c.els) && c.els.length === c.seats.length && c.els.every(okEls);
+    && Array.isArray(c.els) && c.els.length === c.seats.length && c.els.every(okEls)
+    && (c.names === undefined || (Array.isArray(c.names) && c.names.length === c.seats.length && c.names.every(okName)));
 }
 
 // 試合の状態の指紋(ずれの検出用)。小数の誤差を拾えるよう、位置は1/1000mまで見る
@@ -41,6 +44,7 @@ export function hashState(s) {
 }
 
 export function createSession(tp, cb = {}, clock = () => performance.now()) {
+  let name = '';
   const me = tp.id, peers = new Map(); // id → { id, els, last, rtt, st }
   let els = [1, 5, 3], state = 'lobby', cfg = null, seat = -1, lastMid = -1, helloAt = -1e9, closed = false;
   let inputs = [], drops = {}, heard = [], maxG = [], myHash = null, hashes = new Map(), desync = false, lastSimG = 0, blame = [], lastPoll = 0;
@@ -52,7 +56,7 @@ export function createSession(tp, cb = {}, clock = () => performance.now()) {
   function hello() {
     helloAt = clock(); const e = {}; const t = clock();
     for (const k in echo) e[k] = [echo[k][0], Math.round(t - echo[k][1])];
-    tp.send({ k: 'h', v: NET_VER, id: me, els, st: state === 'play' ? cfg : null, t: Math.round(t), e });
+    tp.send({ k: 'h', v: NET_VER, id: me, els, nm: name, st: state === 'play' ? cfg : null, t: Math.round(t), e });
   }
   function begin(c) {
     if (!okCfg(c) || !c.seats.includes(me) || c.mid === lastMid) return;
@@ -68,13 +72,14 @@ export function createSession(tp, cb = {}, clock = () => performance.now()) {
       if (m.v !== NET_VER) { cb.onMismatch && cb.onMismatch(); return; }
       let p = peers.get(m.id), isNew = !p;
       if (!p) { p = { id: m.id, els: [1, 5, 3], last: 0, rtt: -1, busy: false }; peers.set(m.id, p); }
-      const before = p.els.join() + p.busy;
+      const before = p.els.join() + p.busy + (p.name || '');
       if (okEls(m.els)) p.els = m.els.slice();
+      if (okName(m.nm)) p.name = m.nm;
       p.last = clock(); p.busy = !!m.st; echo[m.id] = [m.t | 0, clock()];
       if (m.e && Array.isArray(m.e[me])) { const r = clock() - m.e[me][0] - m.e[me][1]; if (r >= 0 && r < 5000) p.rtt = p.rtt < 0 ? r : p.rtt * 0.7 + r * 0.3; }
       if (state === 'lobby' && m.st) begin(m.st);
       if (isNew) hello();
-      if (isNew || before !== p.els.join() + p.busy) changed();
+      if (isNew || before !== p.els.join() + p.busy + (p.name || '')) changed();
     } else if (m.k === 'st') { if (state === 'lobby' && from === (m.c && m.c.seats && m.c.seats[0])) begin(m.c); }
     else if (m.k === 'i') {
       if (state !== 'play' || m.m !== cfg.mid || !okInt(m.s, 0, cfg.seats.length - 1) || m.s === seat) return;
@@ -110,12 +115,14 @@ export function createSession(tp, cb = {}, clock = () => performance.now()) {
     peerEls: (id) => (id === me ? els : (peers.get(id) || {}).els || [1, 5, 3]),
     busy: () => [...peers.values()].some((p) => p.busy),
     setEls(e) { if (okEls(e)) { els = e.slice(); hello(); } },
+    peerName: (id) => (id === me ? name : (peers.get(id) || {}).name || ''),
+    setName(n) { const c = cleanName(n); if (c !== name) { name = c; hello(); } },
     // 進行役(いちばん先に入った人)が試合を始める。入力の先送りは、測った往復の時間から決める
     start(diff) {
       if (state !== 'lobby' || !api.isHost()) return false;
       const seats = seatIds(); let rtt = 0; for (const id of seats) { const p = peers.get(id); if (p && p.rtt > rtt) rtt = p.rtt; }
       const delay = cl(Math.ceil((rtt / 2 + 40) / (1000 / 60 * GROUP)), 3, 12);
-      const c = { mid: (Math.random() * 2e9) | 0, seed: (Math.random() * 0x7fffffff) | 0, diff, seats, els: seats.map(api.peerEls), delay };
+      const c = { mid: (Math.random() * 2e9) | 0, seed: (Math.random() * 0x7fffffff) | 0, diff, seats, els: seats.map(api.peerEls), names: seats.map(api.peerName), delay };
       tp.send({ k: 'st', c }); begin(c); hello();
       return true;
     },
