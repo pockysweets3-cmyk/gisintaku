@@ -49,6 +49,8 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       late: { name: '尻上がり', desc: '試合後半に球速が上がる', who: 'P' }
     }
   };
+  // グラウンドを囲む壁までの距離(ファウルゾーンのスタンドの手前まで)
+  BB.wallDist = function (phi) { const a = Math.abs(phi), D = Math.PI / 180; return a <= Math.PI / 4 ? BB.fenceDist(phi) : 20 + 77 * Math.exp(-(a - Math.PI / 4) / (22 * D)); };
   BB.fenceDist = function (phi) { const a = Math.min(Math.abs(phi), Math.PI / 4); return 97 + 25 * Math.cos(2 * a); };
 
   const SURNAMES = ('青柳 赤松 浅野 東 安達 荒木 飯田 池内 石黒 泉 磯部 市川 稲葉 岩瀬 上原 内海 梅津 江口 榎本 遠藤 大久保 大塚 岡野 小川 奥村 尾崎 落合 角田 笠原 柏木 片桐 金子 神谷 川端 菊地 北村 木下 久保田 熊谷 栗原 黒木 桑原 小池 河野 小西 小松 近藤 斎藤 坂口 桜井 佐々木 佐野 塩見 篠原 柴田 島袋 清水 白石 新谷 須藤 関口 瀬戸 高木 滝沢 竹内 田所 谷口 玉置 千葉 辻本 土屋 堤 手塚 寺田 戸田 富樫 永井 中島 夏目 成瀬 西尾 新田 野崎 橋爪 長谷部 服部 花岡 早川 樋口 日野 平井 深町 福留 藤巻 古川 星野 細川 堀内 本庄 前川 牧野 松永 丸山 三浦 水谷 宮内 向井 村瀬 望月 森下 矢野 山岸 結城 横山 吉岡 米田 若林 和久井 渡部').split(' ');
@@ -224,7 +226,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const v = p[key]; return Math.round(5 + Math.pow(v / 10, 2) * 1.25);
   };
   // 球種: ストレートと変化球3つまで(合わせて4つ)。覚えられる変化球と得意な球は投手ごとに違う
-  BB.MAX_BREAK = 3; BB.VER = 'v10';
+  BB.MAX_BREAK = 3; BB.VER = 'v11';
   const hashId = p => { const s = String(p.fid || p.id || p.name || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   BB.bestOf = function (p) { if (p.best === 'ST' || (p.best && p.pitches[p.best])) return p.best; const ks = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x]); return !ks.length || hashId(p) % 4 === 0 ? 'ST' : ks[0]; };
   BB.pitchPool = function (p) { const own = Object.keys(p.pitches), rest = ['SL', 'CT', 'CV', 'FK', 'CH', 'SN', 'SH'].filter(k => !p.pitches[k]); let h = hashId(p) || 1; const out = own.slice(); while (out.length < 5 && rest.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; out.push(rest.splice((h >>> 8) % rest.length, 1)[0]); } return out; };

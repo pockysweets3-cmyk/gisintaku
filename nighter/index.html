@@ -329,6 +329,8 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       late: { name: '尻上がり', desc: '試合後半に球速が上がる', who: 'P' }
     }
   };
+  // グラウンドを囲む壁までの距離(ファウルゾーンのスタンドの手前まで)
+  BB.wallDist = function (phi) { const a = Math.abs(phi), D = Math.PI / 180; return a <= Math.PI / 4 ? BB.fenceDist(phi) : 20 + 77 * Math.exp(-(a - Math.PI / 4) / (22 * D)); };
   BB.fenceDist = function (phi) { const a = Math.min(Math.abs(phi), Math.PI / 4); return 97 + 25 * Math.cos(2 * a); };
 
   const SURNAMES = ('青柳 赤松 浅野 東 安達 荒木 飯田 池内 石黒 泉 磯部 市川 稲葉 岩瀬 上原 内海 梅津 江口 榎本 遠藤 大久保 大塚 岡野 小川 奥村 尾崎 落合 角田 笠原 柏木 片桐 金子 神谷 川端 菊地 北村 木下 久保田 熊谷 栗原 黒木 桑原 小池 河野 小西 小松 近藤 斎藤 坂口 桜井 佐々木 佐野 塩見 篠原 柴田 島袋 清水 白石 新谷 須藤 関口 瀬戸 高木 滝沢 竹内 田所 谷口 玉置 千葉 辻本 土屋 堤 手塚 寺田 戸田 富樫 永井 中島 夏目 成瀬 西尾 新田 野崎 橋爪 長谷部 服部 花岡 早川 樋口 日野 平井 深町 福留 藤巻 古川 星野 細川 堀内 本庄 前川 牧野 松永 丸山 三浦 水谷 宮内 向井 村瀬 望月 森下 矢野 山岸 結城 横山 吉岡 米田 若林 和久井 渡部').split(' ');
@@ -504,7 +506,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const v = p[key]; return Math.round(5 + Math.pow(v / 10, 2) * 1.25);
   };
   // 球種: ストレートと変化球3つまで(合わせて4つ)。覚えられる変化球と得意な球は投手ごとに違う
-  BB.MAX_BREAK = 3; BB.VER = 'v10';
+  BB.MAX_BREAK = 3; BB.VER = 'v11';
   const hashId = p => { const s = String(p.fid || p.id || p.name || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   BB.bestOf = function (p) { if (p.best === 'ST' || (p.best && p.pitches[p.best])) return p.best; const ks = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x]); return !ks.length || hashId(p) % 4 === 0 ? 'ST' : ks[0]; };
   BB.pitchPool = function (p) { const own = Object.keys(p.pitches), rest = ['SL', 'CT', 'CV', 'FK', 'CH', 'SN', 'SH'].filter(k => !p.pitches[k]); let h = hashId(p) || 1; const out = own.slice(); while (out.length < 5 && rest.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; out.push(rest.splice((h >>> 8) % rest.length, 1)[0]); } return out; };
@@ -647,6 +649,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
         for (let i = start; i < fl.S.length; i++) {
           const s = fl.S[i]; if (airOnly && s.b) return null; if (s.y > 2.7) continue;
           const bx = fl.sx * s.d, bz = fl.sz * s.d; let best = null;
+          if (s.d > BB.wallDist(Math.atan2(bx, bz)) - 1.5) { if (airOnly) return null; continue; } // 壁の向こう(スタンド)には取りに行かない
           for (const f of F) {
             if (f.slot === 'C' && s.d > 9) continue;
             const avail = Math.max(0, s.t - Math.max(f.react, f.busy)); const slack = (avail < 0.8 ? avail * avail / 1.6 : avail - 0.4) * f.spd + 1.1 - Math.hypot(bx - f.x, bz - f.z);
@@ -657,7 +660,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
         return null;
       };
       const lastResort = () => {
-        const s = fl.S[fl.S.length - 1], bx = fl.sx * s.d, bz = fl.sz * s.d; let best = null;
+        const s = fl.S[fl.S.length - 1], lim = BB.wallDist(Math.atan2(fl.sx, fl.sz)) - 1.5, dd = Math.min(s.d, lim), bx = fl.sx * dd, bz = fl.sz * dd; let best = null;
         for (const f of F) { const t = Math.max(s.t, Math.max(f.react, f.busy) + 0.4 + Math.max(0, Math.hypot(bx - f.x, bz - f.z) - 1.1) / f.spd); if (!best || t < best.t) best = { i: fl.S.length - 1, f, slack: 0, x: bx, z: bz, t, y: s.y, inAir: false }; }
         return best;
       };
@@ -732,8 +735,9 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
       if (t < this.nextCpu) return; this.nextCpu = t + 0.2;
       const cands = [], outsNow = this.outs0 + this.outs;
       for (const r of this.runners) {
-        if (!this.moving(r)) continue; const base = (r.from + r.adv) % 4, force = r.forced && r.adv === 1;
-        const slack = this.eta(r) - (t + throwTime(h.x, h.z, base, h.arm) + (force ? 0 : 0.15)); if (slack > 0) cands.push({ r, base, slack });
+        if (!this.moving(r)) continue; const k = Math.min(r.adv, Math.floor(r.pos / C.BASE + 1e-6) + 1), base = (r.from + k) % 4, force = r.forced && k === 1;
+        const slack = Math.max(t, r.t0) + Math.max(0, k * C.BASE - r.pos) / r.spd - (t + throwTime(h.x, h.z, base, h.arm) + (force ? 0 : 0.15)); if (slack > 0) { cands.push({ r, base, slack }); continue; }
+        if (k < r.adv) { const b2 = (r.from + r.adv) % 4, s2 = this.eta(r) - (t + throwTime(h.x, h.z, b2, h.arm) + 0.15); if (s2 > 0) cands.push({ r, base: b2, slack: s2 }); }
       }
       if (cands.length) { const c = outsNow === 2 ? cands.reduce((a, b) => b.slack > a.slack ? b : a) : cands[0]; this.startThrow(c.base); return; }
       if (!this.throws && isOF(this.it.f.slot) && !this.caught) { const B = this.batter; this.startThrow(Math.min(3, B.from + B.adv + 1) % 4 || 2); }

@@ -133,6 +133,7 @@
         for (let i = start; i < fl.S.length; i++) {
           const s = fl.S[i]; if (airOnly && s.b) return null; if (s.y > 2.7) continue;
           const bx = fl.sx * s.d, bz = fl.sz * s.d; let best = null;
+          if (s.d > BB.wallDist(Math.atan2(bx, bz)) - 1.5) { if (airOnly) return null; continue; } // 壁の向こう(スタンド)には取りに行かない
           for (const f of F) {
             if (f.slot === 'C' && s.d > 9) continue;
             const avail = Math.max(0, s.t - Math.max(f.react, f.busy)); const slack = (avail < 0.8 ? avail * avail / 1.6 : avail - 0.4) * f.spd + 1.1 - Math.hypot(bx - f.x, bz - f.z);
@@ -143,7 +144,7 @@
         return null;
       };
       const lastResort = () => {
-        const s = fl.S[fl.S.length - 1], bx = fl.sx * s.d, bz = fl.sz * s.d; let best = null;
+        const s = fl.S[fl.S.length - 1], lim = BB.wallDist(Math.atan2(fl.sx, fl.sz)) - 1.5, dd = Math.min(s.d, lim), bx = fl.sx * dd, bz = fl.sz * dd; let best = null;
         for (const f of F) { const t = Math.max(s.t, Math.max(f.react, f.busy) + 0.4 + Math.max(0, Math.hypot(bx - f.x, bz - f.z) - 1.1) / f.spd); if (!best || t < best.t) best = { i: fl.S.length - 1, f, slack: 0, x: bx, z: bz, t, y: s.y, inAir: false }; }
         return best;
       };
@@ -218,8 +219,9 @@
       if (t < this.nextCpu) return; this.nextCpu = t + 0.2;
       const cands = [], outsNow = this.outs0 + this.outs;
       for (const r of this.runners) {
-        if (!this.moving(r)) continue; const base = (r.from + r.adv) % 4, force = r.forced && r.adv === 1;
-        const slack = this.eta(r) - (t + throwTime(h.x, h.z, base, h.arm) + (force ? 0 : 0.15)); if (slack > 0) cands.push({ r, base, slack });
+        if (!this.moving(r)) continue; const k = Math.min(r.adv, Math.floor(r.pos / C.BASE + 1e-6) + 1), base = (r.from + k) % 4, force = r.forced && k === 1;
+        const slack = Math.max(t, r.t0) + Math.max(0, k * C.BASE - r.pos) / r.spd - (t + throwTime(h.x, h.z, base, h.arm) + (force ? 0 : 0.15)); if (slack > 0) { cands.push({ r, base, slack }); continue; }
+        if (k < r.adv) { const b2 = (r.from + r.adv) % 4, s2 = this.eta(r) - (t + throwTime(h.x, h.z, b2, h.arm) + 0.15); if (s2 > 0) cands.push({ r, base: b2, slack: s2 }); }
       }
       if (cands.length) { const c = outsNow === 2 ? cands.reduce((a, b) => b.slack > a.slack ? b : a) : cands[0]; this.startThrow(c.base); return; }
       if (!this.throws && isOF(this.it.f.slot) && !this.caught) { const B = this.batter; this.startThrow(Math.min(3, B.from + B.adv + 1) % 4 || 2); }
