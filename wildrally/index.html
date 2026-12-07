@@ -239,14 +239,15 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
 #stick{position:absolute;width:128px;height:128px;margin:-64px 0 0 -64px;border-radius:50%;background:rgba(243,239,226,.08);border:2px solid rgba(243,239,226,.25);left:50%;top:50%}
 #stick i{position:absolute;left:39px;top:39px;width:50px;height:50px;border-radius:50%;background:rgba(243,239,226,.75)}
 #flickZone{position:absolute;inset:0;pointer-events:auto;touch-action:none;z-index:1}
+#flickZone{pointer-events:none!important} /* the shot buttons replaced the flick area; it only draws the aim line now */
+#shotPad{position:absolute;--sb:60px;--gap:6px;width:calc(var(--sb)*3 + var(--gap)*2);height:calc(var(--sb)*3 + var(--gap)*2);right:calc(max(10px,env(safe-area-inset-right)) + 46px);bottom:max(8px,env(safe-area-inset-bottom));z-index:3;touch-action:none;pointer-events:auto;display:grid;grid-template:repeat(3,var(--sb))/repeat(3,var(--sb));gap:var(--gap)}
+#shotPad button{border:0;border-radius:50%;background:color-mix(in srgb,var(--c) 78%,#fff);color:var(--ink);font:800 12px/1 var(--body);box-shadow:0 4px 0 rgba(0,0,0,.35);opacity:.88;touch-action:none;padding:0;transition:transform .08s}
+#shotPad button.on{transform:scale(.94);opacity:1;box-shadow:0 0 0 4px rgba(255,255,255,.75)}
+#shotPad [data-t=lob]{grid-area:1/2}#shotPad [data-t=slice]{grid-area:2/1}#shotPad [data-t=flat]{grid-area:2/2}#shotPad [data-t=top]{grid-area:2/3}#shotPad [data-t=drop]{grid-area:3/2}
+@media (max-height:560px) and (orientation:landscape){#shotPad{--sb:54px;--gap:4px;right:calc(max(10px,env(safe-area-inset-right)) + 64px);bottom:max(8px,env(safe-area-inset-bottom))}}
+
 #flickDot{position:absolute;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;border:3px solid var(--fc,var(--top));background:color-mix(in srgb,var(--fc,var(--top)) 22%,transparent);opacity:0;transition:opacity .12s,transform .12s;pointer-events:none}
 #flickDot.on{opacity:1}
-#flickHint{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(max(10px,env(safe-area-inset-bottom)) + 84px);display:flex;flex-direction:column;align-items:center;gap:5px;padding:9px 14px;border-radius:14px;background:rgba(12,22,44,.42);opacity:.85;pointer-events:none;transition:opacity .5s;font:800 12px/1 var(--body);text-shadow:0 1px 2px #000,0 0 6px #000;white-space:nowrap}
-#flickHint b{color:var(--c)}
-#flickHint small{font-size:10px;color:var(--chalk);font-weight:600}
-#flickHint span{display:flex;align-items:center;gap:8px;margin:4px 0}
-#flickHint i{width:34px;height:34px;flex:none;border-radius:50%;border:2px dashed var(--chalk);opacity:.8}
-#flickHint.gone{opacity:0}
 #flickDot b{position:absolute;left:50%;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--fc,var(--top));transform-origin:0 50%}
 #pad{position:absolute;right:10px;bottom:10px;display:grid;grid-template-columns:repeat(3,var(--pb));grid-template-rows:repeat(3,var(--pb));grid-template-areas:"fx lob ." "flat . top" "x slice .";gap:4px;pointer-events:auto;--pb:min(20vw,76px,17vh)}
 #pad button{border:0;border-radius:50%;width:var(--pb);height:var(--pb);display:grid;justify-items:center;align-content:center;gap:2px;font:800 12px/1 var(--body);color:var(--ink);box-shadow:0 5px 0 rgba(0,0,0,.35);touch-action:none}
@@ -294,7 +295,7 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   #pad button{opacity:.9;font-size:11px}
   #pad button svg{width:28px;height:15px}
   #stick{width:112px;height:112px;margin:-56px 0 0 -56px}
-  #stickZone{width:150px;height:150px}
+  #stickZone{width:136px;height:136px}
   #stick i{left:33px;top:33px;width:46px;height:46px}}
 @media (pointer:coarse) and (max-height:520px){
   body.play #score{transform:scale(.58)}
@@ -415,7 +416,8 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
 
 <div id="touch" class="hidden">
   <div id="stickZone"><div id="stick"><i></i></div></div>
-  <div id="flickZone"><div id="flickHint"><b style="--c:var(--lob)">ロブ <small>速く↑</small></b><b style="--c:var(--top)">トップ ↑</b><span><i></i><b style="--c:var(--flat)">フラット <small>タップ</small></b></span><b style="--c:var(--slice)">← スライス →</b><b style="--c:#46e0c2">ドロップ ↓</b></div><i id="flickDot"></i></div>
+  <div id="flickZone"><i id="flickDot"></i></div>
+  <div id="shotPad"><button data-t="lob" style="--c:var(--lob)">ロブ</button><button data-t="slice" style="--c:var(--slice)">スライス</button><button data-t="flat" style="--c:var(--flat)">フラット</button><button data-t="top" style="--c:var(--top)">トップ</button><button data-t="drop" style="--c:#46e0c2">ドロップ</button></div>
   <div id="pad">
     <button data-b="X"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h6l-1 8 9-12h-6z"/></svg>必殺</button>
     <button data-b="A"><svg viewBox="0 0 40 20"><path d="M3 17C12 0 26 0 37 15"/></svg>トップ</button>
@@ -426,6 +428,6 @@ body.play #tops{top:auto;bottom:14px;right:auto;left:calc(14px + min(34vw,280px)
   </div>
 </div>
 
-<script type="module" src="./src/main.js?v=20261207b"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
+<script type="module" src="./src/main.js?v=20261207c"></script><!-- bump v when main.js changes: GitHub Pages lets browsers keep files for 10 min -->
 </body>
 </html>

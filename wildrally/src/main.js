@@ -596,7 +596,6 @@ function applyShot(p, type) {
 }
 {
   const fz = $('flickZone'), dot = $('flickDot');
-  try { if ((+localStorage.getItem('wr.flicks') || 0) >= 6) $('flickHint').classList.add('gone'); } catch (_) {} // the gesture map fades after a few shots
   fz.addEventListener('pointerdown', (e) => {
     e.preventDefault(); snd.init(); dropFocus();
     try { fz.setPointerCapture(e.pointerId); } catch (_) {}
@@ -618,7 +617,6 @@ function applyShot(p, type) {
   const up = (e) => {
     if (e.pointerId !== flick.id) return;
     flick.id = null; touchAim.id = null; dot.classList.remove('on');
-    if (G.mode === 'rally') { let n = 0; try { n = +localStorage.getItem('wr.flicks') || 0; localStorage.setItem('wr.flicks', ++n); } catch (_) {} if (n >= 6) $('flickHint').classList.add('gone'); }
     const dx = e.clientX - flick.sx, dy = e.clientY - flick.sy, r = flickRead(dx, dy, flickSpeed(e.clientX, e.clientY, performance.now()));
     const p = G.players[0]; if (!p || G.autoplay || G.mode !== 'rally') return;
     setShot(p, r.type);
@@ -1927,6 +1925,7 @@ function frame(now) {
       CAP = false;
     }
   }
+  shotTick();
   if (G.net) netTick(rdt);
   pm('sim', t0); t0 = performance.now();
   const t = now / 1000;
@@ -2247,6 +2246,56 @@ async function exitNet() {
   if (!G.net && !N.NET.role) return;
   G.net = false; G.nmap = null; G.netFlip = false; await N.leave(); $('net').classList.add('hidden'); toMenu();
 }
+// touch: a cross of shot buttons (up lob, left slice, middle flat, right topspin, down drop), set in from the
+// right edge so a finger can slide out of any of them. Pressing one starts the swing with that shot; sliding
+// while holding moves the target (sideways = side of the court, up = deeper, down = shorter). Holding before
+// the ball comes counts as pressing early (the swing starts as soon as the ball is on its way).
+const SHOT_AZ = { flat: 0.55, top: 0.6, slice: 0.3, lob: 0.75, drop: -1 };
+const sp = { id: null, sx: 0, sy: 0, type: null, until: 0, sent: false, btn: null };
+function shotAimFrom(x, y) {
+  const dx = x - sp.sx, dy = y - sp.sy;
+  touchAim.on = true; touchAim.ground = null;
+  touchAim.ax = clamp(dx / 55, -1, 1); touchAim.az = clamp(SHOT_AZ[sp.type] - dy / 60, -1, 1); // a short slide reaches the lines
+  const dot = $('flickDot'), zr = $('flickZone').getBoundingClientRect();
+  dot.classList.add('on'); dot.style.left = (sp.sx - zr.left) + 'px'; dot.style.top = (sp.sy - zr.top) + 'px';
+  dot.style.setProperty('--fc', FLICK_COL[sp.type]);
+  let bar = dot.querySelector('b'); if (!bar) { bar = document.createElement('b'); dot.appendChild(bar); }
+  bar.style.width = Math.min(90, Math.hypot(dx, dy)) + 'px'; bar.style.left = '32px'; bar.style.transform = `translate(-32px,0) rotate(${Math.atan2(dy, dx)}rad)`;
+}
+{
+  const pad = $('shotPad');
+  pad.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
+  pad.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    e.preventDefault(); snd.init(); dropFocus();
+    try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+    if (navigator.vibrate) try { navigator.vibrate(8); } catch (_) {}
+    if (sp.btn) sp.btn.classList.remove('on');
+    Object.assign(sp, { id: e.pointerId, sx: e.clientX, sy: e.clientY, type: b.dataset.t, until: Infinity, sent: false, btn: b });
+    b.classList.add('on'); shotAimFrom(e.clientX, e.clientY);
+    const p = G.players[0]; if (!p || G.autoplay) return;
+    if (G.mode === 'serve') pressButton(p, 'Y'); // toss / hit
+    else shotTick();
+  });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === sp.id) shotAimFrom(e.clientX, e.clientY); });
+  const up = (e) => {
+    if (e.pointerId !== sp.id) return;
+    sp.id = null; sp.until = performance.now() + 600; // a quick tap just before the ball still counts
+    if (sp.btn) sp.btn.classList.remove('on');
+    $('flickDot').classList.remove('on');
+  };
+  pad.addEventListener('pointerup', up); pad.addEventListener('pointercancel', up);
+}
+// every frame: once the ball is on its way to you, start the swing with the held (or just-tapped) shot, once per ball
+function shotTick() {
+  const p = G.players[0];
+  if (!sp.type || !p || G.autoplay) return;
+  if (sp.id === null && performance.now() > sp.until) return;
+  if (!(G.mode === 'rally' && ballIncomingTo(p))) { sp.sent = false; return; }
+  if (sp.sent) return;
+  sp.sent = true; setShot(p, sp.type);
+}
+
 // phones: never let the browser zoom (a double tap or a two-finger touch zoomed the page and the controls stopped working)
 {
   let lastEnd = 0;
