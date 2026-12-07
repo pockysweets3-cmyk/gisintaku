@@ -710,7 +710,7 @@ function drawHud(s, dt) {
   if (manaNo > 0) { manaNo -= dt; if (manaNo <= 0) $('mp').classList.remove('no'); }
   { const me0 = s.ents[ME], edge = s.safeR - Math.hypot(me0.x, me0.z); show('warn', s.phase === 'fight' && me0.alive && (me0.outT > 0 || (s.fightT > C.SHRINK_START && edge < 5))); } // 自分が範囲の外にいるか、縮む縁がすぐそば(5m)まで来た時だけ(第25版: 縮んでいる間ずっと出すのをやめた)
   show('cross', me.alive); show('spell', me.alive);
-  { const sn = $('seen'); sn.hidden = !(me.alive && me.marked && s.phase === 'fight'); sn.classList.toggle('hurt', me.idleT > C.IDLE_HURT); } // 自分の居場所がばれている印(戦えば消える)。体力が減り始めたら赤く脈打つ
+  { const sn = $('seen'); sn.hidden = !(me.alive && me.marked && s.phase === 'fight'); } // 自分の居場所がばれている印(戦えば消える)。体力が減り始めたら赤く脈打つ
   if (bannerT > 0 && bannerT < 50) { bannerT -= dt; }
 }
 

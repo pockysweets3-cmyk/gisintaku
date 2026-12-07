@@ -20,8 +20,8 @@ export const C = {
   ULT_MAX: 100, ULT_DEAL: 0.4, ULT_TAKE: 0.25, ULT_TIME: 0.4, ULT_WIND: 0.6, ULT_GAP: 0.45, ULT_END: 0.5,
   COUNTDOWN: 3.0, ROUND_END: 3.2,
   SPAWN_R: 35, BEAST_T: 12, IMP_CD: 6,
-  // 戦いを避ける人への対策(第29版): 相手とダメージのやり取りがないまま IDLE_MARK 秒たつと居場所がばれ、IDLE_HURT 秒たつと体力が減り続ける。撃破すると回復する
-  IDLE_GRACE: 12, IDLE_MARK: 15, IDLE_HURT: 25, IDLE_DPS: 3, KILL_HEAL: 30, KILL_MANA: 40, KILL_ULT: 20, PICK_R: 2.4, // 出発点は門の外。PICK_R: 落ちている杖に手が届く距離
+  // 戦いを避ける人への対策(第29版): 相手とダメージのやり取りがないまま IDLE_MARK 秒たつと居場所がばれる(体力は減らない)。撃破すると回復する
+  IDLE_GRACE: 12, IDLE_MARK: 15, KILL_HEAL: 30, KILL_MANA: 40, KILL_ULT: 20, PICK_R: 2.4, // 出発点は門の外。PICK_R: 落ちている杖に手が届く距離
   LEVEL_H: 2.6, LEVEL_HP: 80, MAX_PROPS: 48,
   HOLD_TIME: 6, THROW_SPEED: 34, SLAM_SPEED: 11,
   LVL: 2.2, STEP_UP: 0.6, GRAV: 30, // 高台1段の高さ、歩いて上がれる段差、落ちる速さ
@@ -1421,7 +1421,7 @@ function updateEnt(s, e, inp) {
     const mk = e.idleT > C.IDLE_MARK && s.ents.filter((o) => o.alive).length > 1;
     if (mk !== e.marked) { e.marked = mk; s.events.push({ t: 'mark', id: e.id, on: mk }); }
     if (!mk) e.ult = Math.min(C.ULT_MAX, e.ult + C.ULT_TIME * dt);                                   // ばれている間は、時間では必殺技がたまらない
-    else if (e.idleT > C.IDLE_HURT && e.hp > 1) { e.hp = Math.max(1, e.hp - C.IDLE_DPS * dt); e.idleHurt = true; } // 体力が減り続ける(1 までは減る。とどめは刺さない)
+    // (第30版: 体力が減る罰はなくした。居場所がばれるのと、ゲージが止まるのだけ)
   }
   // 杖を拾う: 近くに落ちている杖と、自分の杖を取り替える(自分の杖はその場に残る)
   e.pickCd = Math.max(0, (e.pickCd || 0) - dt);
