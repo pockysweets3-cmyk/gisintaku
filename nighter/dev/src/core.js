@@ -224,7 +224,7 @@ var BB = (typeof window !== 'undefined') ? (window.BB = window.BB || {}) : (glob
     const v = p[key]; return Math.round(5 + Math.pow(v / 10, 2) * 1.25);
   };
   // 球種: ストレートと変化球3つまで(合わせて4つ)。覚えられる変化球と得意な球は投手ごとに違う
-  BB.MAX_BREAK = 3; BB.VER = 'v9';
+  BB.MAX_BREAK = 3; BB.VER = 'v10';
   const hashId = p => { const s = String(p.fid || p.id || p.name || ''); let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
   BB.bestOf = function (p) { if (p.best === 'ST' || (p.best && p.pitches[p.best])) return p.best; const ks = Object.keys(p.pitches).sort((x, y) => p.pitches[y] - p.pitches[x]); return !ks.length || hashId(p) % 4 === 0 ? 'ST' : ks[0]; };
   BB.pitchPool = function (p) { const own = Object.keys(p.pitches), rest = ['SL', 'CT', 'CV', 'FK', 'CH', 'SN', 'SH'].filter(k => !p.pitches[k]); let h = hashId(p) || 1; const out = own.slice(); while (out.length < 5 && rest.length) { h = (Math.imul(h, 1103515245) + 12345) >>> 0; out.push(rest.splice((h >>> 8) % rest.length, 1)[0]); } return out; };

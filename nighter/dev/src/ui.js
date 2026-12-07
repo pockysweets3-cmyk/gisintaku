@@ -58,7 +58,7 @@
     const N = BB.Net, sv = S(), ok = sv.lineup.length === 9;
     if (N.state === 'wait' && N.role === 'host') return '<div class="card wait"><p>部屋の番号</p><div class="num big room">' + N.code + '</div><div class="go"><button class="btn" data-act="ncancel">やめる</button></div></div>';
     if (N.state === 'wait') return '<div class="card wait"><div class="num big room">' + esc(N.code) + '</div><p>つないでいる</p><div class="go"><button class="btn" data-act="ncancel">やめる</button></div></div>';
-    return '<div class="card netc"><button class="btn pri big" data-act="nhost" id="first"' + (ok ? '' : ' disabled') + '>部屋を作る</button><div class="joinrow"><input id="ncode" inputmode="numeric" maxlength="4" placeholder="番号" autocomplete="off"><button class="btn" data-act="njoin"' + (ok ? '' : ' disabled') + '>入る</button></div></div>';
+    return '<div class="card netc"><div class="num big" style="font-family:var(--disp);font-weight:900">' + esc(sv.teamName) + '</div><button class="btn pri big" data-act="nhost" id="first"' + (ok ? '' : ' disabled') + '>部屋を作る</button><div class="joinrow"><input id="ncode" inputmode="numeric" maxlength="4" placeholder="番号" autocomplete="off"><button class="btn" data-act="njoin"' + (ok ? '' : ' disabled') + '>入る</button></div></div>';
   }
   function rowHtml(p, ord, slot, off) {
     return '<button class="row' + (UI.sel === p.id ? ' sel' : '') + (UI.swap === p.id ? ' swap' : '') + '" data-act="pick" data-id="' + p.id + '"><span class="ord">' + ord + '</span><span class="slot' + (off ? ' off' : '') + '">' + slot + '</span><span class="nm">' + esc(p.name) + '<small>' + p.arch + '</small></span>' + meters(p) + '<span class="ov">' + BB.overall(p) + '</span></button>';
@@ -209,7 +209,7 @@
       case 'inn': sv.innings = +d.k; a.ui(); BB.store.save(); UI.settings(false); if (UI.el.screen.className !== 'hide') UI.showHub(); break;
       case 'sound': sv.sound = d.k === '1'; a.setOn(sv.sound); a.ui(); BB.store.save(); UI.settings(G.paused); break;
       case 'quit': UI.closeModal(); G.quitMatch(); break;
-      case 'reset': UI.confirm('チームを作り直す', 'チームも戦績も最初からになる。戻せない', '作り直す', () => { BB.store.clear(); const snd = sv.sound; G.save = BB.newSave(); G.save.sound = snd; UI.sel = null; UI.opp = 0; UI.showCreate(); }); break;
+      case 'reset': UI.confirm('育成リセット', 'チームも戦績も消えて、チーム名決めからやり直す。戻せない', 'リセット', () => { BB.store.clear(); const snd = sv.sound; G.save = BB.newSave(); G.save.sound = snd; UI.sel = null; UI.opp = 0; UI.showCreate(); }); break;
       case 'ok': { const f = UI._ok; UI.closeModal(); if (f) f(); break; }
       case 'rename': { const v = ($('#tname').value || '').trim().slice(0, 12); if (v) { sv.teamName = v; BB.store.save(); } UI.closeModal(); UI.showHub(); break; }
       // 試合中
@@ -237,7 +237,7 @@
       + '<div class="optrow"><span>音</span>' + seg('sound', [[1, 'あり'], [0, 'なし']], sv.sound ? 1 : 0) + '</div>'
       + (inMatch ? '' : '<div class="optrow"><span>イニング</span>' + seg('inn', [[3, '3'], [6, '6'], [9, '9']], sv.innings) + '</div><div class="optrow"><span>チーム名</span><div style="display:flex;gap:6px"><input id="tname" maxlength="12" value="' + esc(sv.teamName) + '" style="flex:1;min-width:0;min-height:44px;background:var(--night);border:2px solid var(--line);border-radius:4px;color:var(--ink);font:inherit;padding:0 10px"><button class="btn" data-act="rename" style="min-height:44px;padding:0 12px">変更</button></div></div>')
       + '<div class="klist"><kbd>マウス / ドラッグ</kbd><span>カーソルを動かす</span><kbd>クリック / Space</kbd><span>振る・投げる</span><kbd>Shift</kbd><span>強振の切り替え</span><kbd>1〜6</kbd><span>球種</span><kbd>A W D S</kbd><span>守備: 三塁・二塁・一塁・本塁へ送球(矢印キーも可)</span><kbd>W / S</kbd><span>走塁: 走る・止まる</span><kbd>B</kbd><span>バントの構え(もう一度で戻す)</span><kbd>Esc</kbd><span>一時停止</span></div>'
-      + '<div class="go"><button class="btn pri" data-act="close" id="mfirst">' + (inMatch ? '再開' : '閉じる') + '</button>' + '<button class="btn" data-act="fs">全画面</button><small style="align-self:center;color:var(--dim);font-family:var(--led)">' + BB.VER + '</small>' + (inMatch ? '<button class="btn danger" data-act="quit">試合をやめる</button>' : '<button class="btn danger" data-act="reset">チームを作り直す</button>') + '</div></div>';
+      + '<div class="go"><button class="btn pri" data-act="close" id="mfirst">' + (inMatch ? '再開' : '閉じる') + '</button>' + '<button class="btn" data-act="fs">全画面</button><small style="align-self:center;color:var(--dim);font-family:var(--led)">' + BB.VER + '</small>' + (inMatch ? '<button class="btn danger" data-act="quit">試合をやめる</button>' : '<button class="btn danger" data-act="reset">育成リセット</button>') + '</div></div>';
     $('#mfirst').focus();
   };
 
