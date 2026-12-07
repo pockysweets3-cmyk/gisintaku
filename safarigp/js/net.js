@@ -7,8 +7,11 @@
 const ROOM_PREFIX = 'bousou-safari-gp-', CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789', NST = ['ride', 'thrown', 'foot', 'fall', 'rescue'];
 const PEER_URLS = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
 
+const cleanName = (s) => String(s == null ? '' : s).replace(/[\u0000-\u001f\u007f<>&"'`]/g, '').trim().slice(0, 10);
+const escH = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const inRace = () => G.mode === 'count' || G.mode === 'race' || G.mode === 'result';
 const NET = {
+  name: (() => { try { return cleanName(localStorage.getItem('safarigp_name')); } catch (e) { return ''; } })(),
   on: false, host: false, me: 0, code: '', mem: [], phase: 'lobby', tr: null, cnt: 0, acc: 0, keys: {}, seen: {}, pg: 0, lat: 0.05, rtts: [], rk: null,
   uid() { return (this.me + 1) * 100000 + ++this.cnt; },
   ev(e) { if (!this.on || !this.tr) return; if (this.host) this.tr.all({ t: 'ev', e }); else this.tr.to('host', { t: 'ev', e }); },
@@ -18,11 +21,11 @@ const NET = {
   /* ---- 部屋 ---- */
   create(cb) {
     this.close(); this.code = Array.from({ length: 5 }, () => CODE_CHARS[(Math.random() * CODE_CHARS.length) | 0]).join('');
-    this.open(true, (err) => { if (err) { this.close(); return cb(err); } this.on = true; this.host = true; this.me = 0; this.phase = 'lobby'; this.mem = [{ id: 0, animal: G.sel }]; cb(null); });
+    this.open(true, (err) => { if (err) { this.close(); return cb(err); } this.on = true; this.host = true; this.me = 0; this.phase = 'lobby'; this.mem = [{ id: 0, animal: G.sel, name: this.name }]; cb(null); });
   },
   join(code, cb) {
     this.close(); this.code = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); this.joinCb = cb;
-    this.open(false, (err) => { if (err) { this.close(); return cb(err); } this.tr.to('host', { t: 'jn' }); this.joinT = setTimeout(() => { if (!this.on) { this.close(); cb('timeout'); } }, 12000); });
+    this.open(false, (err) => { if (err) { this.close(); return cb(err); } this.tr.to('host', { t: 'jn', n: this.name }); this.joinT = setTimeout(() => { if (!this.on) { this.close(); cb('timeout'); } }, 12000); });
   },
   close() { clearTimeout(this.joinT); if (this.tr) { try { this.tr.close(); } catch (e) {} } this.tr = null; this.on = false; this.host = false; this.me = 0; this.mem = []; this.keys = {}; this.seen = {}; this.phase = 'lobby'; },
   open(host, cb) {
@@ -30,7 +33,7 @@ const NET = {
     if (this.mock()) { this.tr = mockTransport(this.code, host, h); return setTimeout(() => cb(null), 30); }
     loadPeer((ok) => { if (!ok) return cb('lib'); peerTransport(this.code, host, h, (err, tr) => { if (err) return cb(err); this.tr = tr; cb(null); }); });
   },
-  room() { if (this.host && this.tr) this.tr.all({ t: 'rm', m: this.mem.map((m) => ({ id: m.id, animal: m.animal })), ph: this.phase }); UI.room(); },
+  room() { if (this.host && this.tr) this.tr.all({ t: 'rm', m: this.mem.map((m) => ({ id: m.id, animal: m.animal, name: m.name || '' })), ph: this.phase }); UI.room(); },
   freeAnimal(want, id) { const used = this.mem.filter((m) => m.id !== id).map((m) => m.animal); if (want !== undefined && !used.includes(want)) return want; for (let i = 0; i < ANIMALS.length; i++) if (!used.includes(i)) return i; return 0; },
   pick(animal) { // 自分の動物を選ぶ(ほかの人と同じ動物は選べない)
     if (!this.on) return;
@@ -61,16 +64,16 @@ const NET = {
     if (!m || typeof m !== 'object') return; this.seen[key] = performance.now();
     if (this.host) {
       const mm = this.keys[key];
-      if (m.t === 'jn') return; if (!mm) { this.tr.to(key, { t: 'no', why: 'lost' }); return; } // 一度切れたと判断した相手には、そのことを知らせる
+      if (m.t === 'jn') { if (mm) { mm.name = cleanName(m.n); this.room(); } return; } if (!mm) { this.tr.to(key, { t: 'no', why: 'lost' }); return; } // 一度切れたと判断した相手には、そのことを知らせる
       if (m.t === 'pk') { mm.animal = this.freeAnimal(m.a | 0, mm.id); this.room(); }
       else if (m.t === 'st') { const r = G.racers.find((q) => q.owner === mm.id); if (r && !r.local && m.r) applySnap(r, m.r, m.T); }
-      else if (m.t === 'ev') { if (inRace()) handleEv(m.e); this.tr.all({ t: 'ev', e: m.e }, key); }
+      else if (m.t === 'ev') { if (!evOk(mm, m.e)) return; if (inRace()) handleEv(m.e); this.tr.all({ t: 'ev', e: m.e }, key); } // ホストが確かめてから全員に配る
       else if (m.t === 'pg' && m.c) this.tr.to(key, { t: 'pp', c: m.c });
     } else {
       if (m.t === 'hi') { clearTimeout(this.joinT); this.me = m.me; this.on = true; const cb = this.joinCb; this.joinCb = null; if (cb) cb(null); }
       else if (m.t === 'no') { if (this.on) return this.onLeave('host'); const cb = this.joinCb; this.joinCb = null; this.close(); if (cb) cb(m.why); }
       else if (!this.on) return;
-      else if (m.t === 'rm') { this.mem = m.m; this.phase = m.ph; const me = this.mem.find((x) => x.id === this.me); if (me && me.animal !== G.sel && G.mode === 'title') UI.setAnimal(me.animal); UI.room(); }
+      else if (m.t === 'rm') { this.mem = (m.m || []).map((x) => ({ id: x.id | 0, animal: x.animal | 0, name: cleanName(x.name) })); this.phase = m.ph; const me = this.mem.find((x) => x.id === this.me); if (me && me.animal !== G.sel && G.mode === 'title') UI.setAnimal(me.animal); UI.room(); }
       else if (m.t === 'go') { this.phase = 'race'; UI.startNet(m.seed, m.ro); }
       else if (m.t === 'lb') { this.phase = 'lobby'; UI.leaveRace(); }
       else if (m.t === 'sn') this.onSnap(m);
@@ -156,6 +159,20 @@ function ghostUpdate(r, dt) {
   if (r.drift.on && !r.air && r.drift.lvl > 0 && Math.random() < 0.6) { const col = [[0.4, 0.9, 1, 1], [1, 0.62, 0.15, 1], [1, 0.35, 0.6, 1]][r.drift.lvl - 1]; puff(TRK.pos(r.s - 1.4, r.x + r.drift.dir * 0.8, 0.3), [rand(-3, 3), rand(3, 8), rand(-3, 3)], { life: 0.32, size: 0.4, col, grav: 16 }); }
 }
 /* ---- 出来事(能力・アイテム・拾った物)を再現する ---- */
+/* ホストが、参加者から届いた出来事を確かめる。自分の動物の分だけ、ルールどおりの回数だけ通す(開発者ツールからの不正な隕石などを止める) */
+function evOk(mm, e) {
+  if (!e || typeof e !== 'object' || !inRace()) return false;
+  const r = G.racers.find((q) => q.owner === mm.id); if (!r) return false;
+  const now = G.raceT;
+  switch (e.e) {
+    case 'ab': if (e.id !== r.id || now - (mm.abT == null ? -99 : mm.abT) < 4.5) return false; mm.abT = now; return true;
+    case 'sh': return e.id === r.id && mm.abT != null && now - mm.abT < 8 && +e.R > 0 && +e.R <= 15;
+    case 'bx': { const b = TRK.F.boxes[e.i]; if (!b || Math.abs(ridS(r) - b.s) > 60) return false; mm.item = 1; return true; }
+    case 'dg': case 'hv': case 'mt': if (e.by !== r.id || !mm.item) return false; mm.item = 0; return true;
+    case 'ap': case 'dx': case 'hx': return true;
+  }
+  return false;
+}
 function handleEv(e) {
   if (!e || !TRK || !G.racers.length) return;
   const R = (id) => G.racers.find((r) => r.id === id), byU = (list, u) => list.findIndex((o) => o.u === u);

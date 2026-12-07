@@ -233,7 +233,7 @@ function useItem(r) {
     if (NET.on) { let tg = null, bd = 90; for (const o of G.racers) { const d = o.s - r.s; if (o !== r && isOn(o) && d > 0 && d < bd) { bd = d; tg = o; } } h.tg = tg; } // マルチプレイでは狙う相手を先に決めて全員でそろえる
     G.hives.push(h); NET.ev({ e: 'hv', u: h.u, s: h.s, x: h.x, v: h.v, by: r.id, tg: h.tg ? h.tg.id : -1 }); sndAt('buzz', r.s);
   }
-  else if (it === 'meteor') { let tg = null; for (const o of G.racers) if (o !== r && !o.fin && (!tg || o.rank < tg.rank)) tg = o; if (tg) { const m = { tg, s: ridS(tg), x: ridX(tg), t: 0, T: 1.8, id: Math.random() * 99 | 0 }; G.meteors.push(m); NET.ev({ e: 'mt', tg: tg.id, T: m.T, id: m.id }); } if (tg && tg.isPlayer) SND.play('warn'); }
+  else if (it === 'meteor') { let tg = null; for (const o of G.racers) if (o !== r && !o.fin && (!tg || o.rank < tg.rank)) tg = o; if (tg) { const m = { tg, s: ridS(tg), x: ridX(tg), t: 0, T: 1.8, id: Math.random() * 99 | 0 }; G.meteors.push(m); NET.ev({ e: 'mt', tg: tg.id, T: m.T, id: m.id, by: r.id }); } if (tg && tg.isPlayer) SND.play('warn'); }
   else if (it === 'shield') { r.shieldT = 10; sndAt('shield', r.s); }
 }
 function explode(m) {

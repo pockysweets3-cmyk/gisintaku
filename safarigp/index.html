@@ -43,11 +43,16 @@ kbd{font:900 12px/1 var(--ui);background:var(--paper);color:var(--ink);border-ra
 /* 部屋(マルチプレイ) */
 #room{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-self:start;max-width:100%;background:var(--paper);border:3px solid var(--ink);border-radius:var(--r);padding:8px 14px;box-shadow:0 5px 0 var(--ink)}
 #rcode{font:400 28px/1 var(--disp);letter-spacing:.12em}
-#rmem{display:flex;gap:8px;flex-wrap:wrap}
+#rmem{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:flex-start}
 #rmem i{position:relative;width:40px;height:40px;border-radius:50%;border:2px solid var(--ink);background-size:cover;background-position:center;font-style:normal}
-#rmem i.cpu{opacity:.32} #rmem i.me{outline:3px solid var(--red);outline-offset:1px}
-#rmem i b{position:absolute;right:-7px;bottom:-6px;font:900 11px/1 var(--ui);background:var(--ink);color:var(--sun);border-radius:999px;padding:3px 5px}
+#rmem i.cpu{opacity:.32} #rmem .me i{outline:3px solid var(--red);outline-offset:1px}
+#rmem span{display:flex;flex-direction:column;align-items:center;gap:3px;max-width:70px}
+#rmem span b{font:900 11px/1.2 var(--ui);color:var(--ink);max-width:70px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rmem span.me b{color:var(--red)}
 #room .btn{font-size:14px;padding:9px 12px;min-height:44px;box-shadow:0 3px 0 var(--ink)}
+#pname{font:900 20px/1 var(--ui);width:12em;text-align:center;border:3px solid var(--ink);border-radius:var(--r);padding:12px 10px;background:#fff;color:var(--ink);user-select:text;-webkit-user-select:text}
+#tags{position:fixed;inset:0;pointer-events:none;z-index:3;overflow:hidden}
+#tags b{position:absolute;left:0;top:0;transform:translate(-50%,-100%);font:900 13px/1 var(--ui);color:#fff;background:rgba(20,20,30,.72);border:2px solid var(--c,#fff);border-radius:999px;padding:4px 9px;white-space:nowrap;will-change:transform}
 #code{font:400 26px/1 var(--disp);width:7.4em;text-align:center;letter-spacing:.12em;border:3px solid var(--ink);border-radius:var(--r);padding:10px;background:#fff;color:var(--ink);text-transform:uppercase;user-select:text;-webkit-user-select:text}
 #mpst{min-height:1.5em;margin:12px 0;font-size:15px;color:var(--red)}
 #rwait{font-size:16px;margin-bottom:12px}
@@ -212,6 +217,7 @@ body.touch #gauge .ring{width:100px;height:100px} body.touch #item .ico{width:68
 </section>
 
 <div id="sand"></div>
+<div id="tags"></div>
 <div id="perf" hidden></div>
 <div id="gpuw" hidden>GPUが使われていません。Chromeの 設定 › システム › グラフィック アクセラレーション をオンにして再起動</div>
 <section id="hud" hidden>
@@ -246,7 +252,8 @@ body.touch #gauge .ring{width:100px;height:100px} body.touch #item .ico{width:68
 </section>
 <section id="mpp" class="panel" hidden>
   <h2 style="font-size:40px;color:var(--ink)">みんなで遊ぶ</h2>
-  <div class="acts"><button class="btn" id="mkroom">部屋をつくる</button></div>
+  <div class="acts"><input id="pname" maxlength="10" placeholder="なまえ" aria-label="なまえ" autocomplete="nickname" spellcheck="false"></div>
+  <div class="acts" style="margin-top:14px"><button class="btn" id="mkroom">部屋をつくる</button></div>
   <div class="acts" style="margin-top:14px"><input id="code" maxlength="5" placeholder="番号" aria-label="部屋の番号" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn sub" id="joinroom">部屋に入る</button></div>
   <p id="mpst"></p>
   <div class="acts"><button class="btn sub" id="mpclose">やめる</button></div>
@@ -284,12 +291,12 @@ body.touch #gauge .ring{width:100px;height:100px} body.touch #item .ico{width:68
 </section>
 <div id="err" hidden>このブラウザでは3D表示(WebGL)が使えません。Chrome か Edge でお試しください。</div>
 
-<script src="js/gl.js?v=8"></script>
-<script src="js/models.js?v=8"></script>
-<script src="js/track.js?v=8"></script>
-<script src="js/audio.js?v=8"></script>
-<script src="js/logic.js?v=8"></script>
-<script src="js/net.js?v=8"></script>
-<script src="js/view.js?v=8"></script>
+<script src="js/gl.js?v=9"></script>
+<script src="js/models.js?v=9"></script>
+<script src="js/track.js?v=9"></script>
+<script src="js/audio.js?v=9"></script>
+<script src="js/logic.js?v=9"></script>
+<script src="js/net.js?v=9"></script>
+<script src="js/view.js?v=9"></script>
 </body>
 </html>

@@ -193,7 +193,7 @@ function hudUpdate(dt) {
   if (m === 'result' && G.resultT > 1.3) {
     const key = G.racers.map((r) => r.rank + (r.fin ? 'f' : '')).join(); // ほかの人がゴールしたら表を更新する
     if (key !== HUD.resKey) { HUD.resKey = key; $('rpos').textContent = p.rank; $('rows').classList.toggle('many', G.racers.length > 6);
-      $('rows').innerHTML = G.racers.slice().sort((a, b) => a.rank - b.rank).map((r) => `<div${r.isPlayer ? ' class="me"' : ''}><b>${r.rank}</b><i style="background-image:url(${ICON[r.def.id]})"></i><span>${r.def.name}${NET.on && r.owner >= 0 ? ' ' + (r.owner + 1) + 'P' : ''}</span><span>${r.fin ? fmtT(r.finT) : '走行中'}</span></div>`).join(''); }
+      $('rows').innerHTML = G.racers.slice().sort((a, b) => a.rank - b.rank).map((r) => `<div${r.isPlayer ? ' class="me"' : ''}><b>${r.rank}</b><i style="background-image:url(${ICON[r.def.id]})"></i><span>${escH(pname(r) || r.def.name)}</span><span>${r.fin ? fmtT(r.finT) : '走行中'}</span></div>`).join(''); }
     if (!HUD.res) { HUD.res = true; $('result').hidden = false; if (!$('again').hidden) $('again').focus(); $('slots').hidden = true; $('rank').hidden = true; }
   }
 }
@@ -210,7 +210,7 @@ const MPERR = { lib: '通信の部品を読み込めませんでした', taken: 
 const UI = {
   room() {
     const on = NET.on, host = NET.host; $('room').hidden = !on; document.body.classList.toggle('mp', on);
-    if (on) { $('rcode').textContent = NET.code; $('rmem').innerHTML = NET.mem.slice().sort((x, y) => x.id - y.id).map((m) => `<i class="${m.id === NET.me ? 'me' : 'hu'}" style="background-image:url(${ICON[ANIMALS[m.animal].id]})"><b>${m.id + 1}P</b></i>`).join(''); }
+    if (on) { $('rcode').textContent = NET.code; $('rmem').innerHTML = NET.mem.slice().sort((x, y) => x.id - y.id).map((m) => `<span class="${m.id === NET.me ? 'me' : 'hu'}"><i style="background-image:url(${ICON[ANIMALS[m.animal].id]})"></i><b>${escH(m.name || m.id + 1 + 'P')}</b></span>`).join(''); }
     const go = $('go'); go.disabled = on && !host;
     go.textContent = !on ? 'レースを始める' : host ? (NET.mem.length > 1 ? NET.mem.length + '人でレースを始める' : 'レースを始める') : NET.phase === 'race' ? 'レース中(次から参加)' : '開始を待っています';
     $('mp').hidden = on || !NET.supported();
@@ -225,19 +225,39 @@ const UI = {
     SND.init(); SND.play('ok'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (!SND.bgm) SND.startBgm();
     $('mpp').hidden = true; G.keys = {}; const me = ro.find((e) => e.o === NET.me); newRace(me ? me.a : G.sel, seed, false, ro);
   },
-  panel(open, text) { $('mpp').hidden = !open; $('mpst').textContent = text || ''; },
+  panel(open, text) { $('mpp').hidden = !open; $('mpst').textContent = text || ''; if (open) $('pname').value = NET.name; },
   busy(b) { $('mkroom').disabled = $('joinroom').disabled = b; },
-  create() { SND.init(); UI.busy(true); $('mpst').textContent = '部屋をつくっています…'; NET.create((err) => { UI.busy(false); if (err) { $('mpst').textContent = MPERR[err] || MPERR.net; return; } UI.panel(false); UI.setAnimal(G.sel); UI.room(); }); },
-  join(code) { SND.init(); code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length < 5) { $('mpst').textContent = '5文字の番号を入れてください'; return; } UI.busy(true); $('mpst').textContent = 'つないでいます…'; NET.join(code, (err) => { UI.busy(false); if (err) { $('mpst').textContent = MPERR[err] || MPERR.net; return; } UI.panel(false); UI.room(); }); },
+  saveName() { NET.name = cleanName($('pname').value) || NET.name; $('pname').value = NET.name; try { localStorage.setItem('safarigp_name', NET.name); } catch (e) {} if (!NET.name) { $('mpst').textContent = 'なまえを入れてください'; $('pname').focus(); return false; } return true; },
+  create() { if (!UI.saveName()) return; SND.init(); UI.busy(true); $('mpst').textContent = '部屋をつくっています…'; NET.create((err) => { UI.busy(false); if (err) { $('mpst').textContent = MPERR[err] || MPERR.net; return; } UI.panel(false); UI.setAnimal(G.sel); UI.room(); }); },
+  join(code) { if (!UI.saveName()) return; SND.init(); code = (code || '').toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length < 5) { $('mpst').textContent = '5文字の番号を入れてください'; return; } UI.busy(true); $('mpst').textContent = 'つないでいます…'; NET.join(code, (err) => { UI.busy(false); if (err) { $('mpst').textContent = MPERR[err] || MPERR.net; return; } UI.panel(false); UI.room(); }); },
   link() { return location.origin + location.pathname + '?room=' + NET.code + (NET.mock() ? '&net=bc' : ''); },
 };
 function startGame(newSeed) { if (NET.on) { if (NET.host) NET.start(newSeed); return; } SND.init(); SND.play('ok'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); if (!SND.bgm) SND.startBgm(); if (newSeed) G.seed = (Math.random() * 1e6) | 0; G.keys = {}; newRace(G.sel, G.seed, false); }
+function pname(r) { if (!NET.on || r.owner < 0) return ''; const m = NET.mem.find((x) => x.id === r.owner); return m ? m.name || r.owner + 1 + 'P' : ''; } // マルチで人が乗っている動物の名前
+/* 名札: マルチでほかの人の動物の頭の上に名前を出す */
+const TAGS = {};
+function tagsUpdate() {
+  const box = $('tags'), on = NET.on && (G.mode === 'race' || G.mode === 'count' || G.mode === 'result') && GFX.vp, seen = {};
+  if (on) {
+    const vp = GFX.vp, W = box.clientWidth, H = box.clientHeight, me = G.player, ms = me ? ridS(me) : 0;
+    for (const r of G.racers) {
+      if (r.isPlayer || r.owner < 0) continue; const d = ridS(r) - ms; if (d < -60 || d > 260) continue;
+      const p = TRK.pos(ridS(r), ridX(r), (r.y || 0) + (MODELS[r.def.id].h || 3) * 1.3 + 2.2);
+      const cx = vp[0] * p[0] + vp[4] * p[1] + vp[8] * p[2] + vp[12], cy = vp[1] * p[0] + vp[5] * p[1] + vp[9] * p[2] + vp[13], cw = vp[3] * p[0] + vp[7] * p[1] + vp[11] * p[2] + vp[15];
+      if (cw < 0.5) continue; const sx = (cx / cw * 0.5 + 0.5) * W, sy = (0.5 - cy / cw * 0.5) * H; if (sx < -80 || sx > W + 80 || sy < -40 || sy > H + 40) continue;
+      let el = TAGS[r.id]; if (!el) { el = TAGS[r.id] = document.createElement('b'); box.appendChild(el); }
+      const nm = pname(r); if (el.textContent !== nm) el.textContent = nm; el.style.setProperty('--c', '#' + r.def.color.toString(16).padStart(6, '0'));
+      el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)`; el.style.opacity = d > 180 ? 0.5 : 1; el.hidden = false; seen[r.id] = 1;
+    }
+  }
+  for (const k in TAGS) if (!seen[k]) TAGS[k].hidden = true;
+}
 function toTitle() { newRace(G.sel, G.seed); G.mode = 'title'; showCard(); }
 function backToPick() { if (NET.on) { if (NET.host) NET.lobby(); } else toTitle(); }
 function bindInput() {
   window.addEventListener('keydown', (e) => {
     const c = e.code, m = G.mode;
-    if (e.target && e.target.tagName === 'INPUT') { if (c === 'Enter') $('joinroom').click(); return; }
+    if (e.target && e.target.tagName === 'INPUT') { if (c === 'Enter') { if ($('code').value.trim().length === 5) $('joinroom').click(); else if (e.target.id === 'pname' && NET.name === '' && cleanName($('pname').value)) UI.saveName(); } return; }
     if (!$('help').hidden) { if (c === 'Escape' || c === 'KeyH' || c === 'Enter') { e.preventDefault(); helpShow(false); } return; }
     if (c === 'KeyH' && !e.repeat && (m === 'title' || m === 'pause' || m === 'result')) { helpShow(true); return; }
     if (!$('mpp').hidden) { if (c === 'Escape') UI.panel(false); return; }
@@ -354,6 +374,7 @@ function loop() {
     if (Q.t > 2) { if (Q.low / Q.t > 0.6) { setQ(Q.lv + 1); Q.floor = Q.lv; } else if (Q.hi / Q.t > 0.9 && Q.lv > Q.floor) setQ(Q.lv - 1); Q.t = Q.low = Q.hi = 0; }
   }
   if (perfOn) perfShow(real);
+  tagsUpdate();
   const rc = G.mode === 'race' || G.mode === 'count' || G.mode === 'result'; if (document.body.classList.contains('racing') !== rc) document.body.classList.toggle('racing', rc);
   const gw = !(GFX.soft && G.mode === 'title'); if ($('gpuw').hidden !== gw) $('gpuw').hidden = gw;
   advance(now);
@@ -367,7 +388,7 @@ window.addEventListener('load', () => {
   setQ(GFX.soft ? 4 : 0); Q.floor = 0; // ブラウザがGPUを使っていないときは最初から軽くする
   buildModels(); buildWorldModels(); loadFx(); makeIcons(); hudInit();
   G.seed = (Math.random() * 1e6) | 0; newRace(0, G.seed); G.mode = 'title'; showCard(); bindInput(); UI.room();
-  const rm = /[?&]room=([A-Za-z0-9]{5})/.exec(location.search); if (rm && NET.supported()) { $('code').value = rm[1].toUpperCase(); UI.panel(true); UI.join(rm[1]); } // 招待リンクから来たら、そのまま部屋に入る
+  const rm = /[?&]room=([A-Za-z0-9]{5})/.exec(location.search); if (rm && NET.supported()) { $('code').value = rm[1].toUpperCase(); UI.panel(true); if (NET.name) UI.join(rm[1]); else { $('mpst').textContent = 'なまえを入れて「部屋に入る」'; $('pname').focus(); } } // 招待リンクから来たら、名前があればそのまま部屋に入る
   requestAnimationFrame(loop); window.__ready = true;
 });
 
